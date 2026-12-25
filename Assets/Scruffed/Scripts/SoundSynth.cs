@@ -1,0 +1,99 @@
+using System;
+
+/// Placeholder sounds generated in code, so no audio files are needed yet. To be replaced with recordings.
+public static class SoundSynth
+{
+    public const int SampleRate = 44100;
+
+    static double Smooth(double a, double b, double t)
+    {
+        t = Math.Max(0.0, Math.Min(1.0, t));
+        t = t * t * (3.0 - 2.0 * t);
+        return a + (b - a) * t;
+    }
+
+    static double Peak(double f, double center, double width)
+    {
+        double x = (f - center) / width;
+        return 1.0 / (1.0 + x * x);
+    }
+
+    /// "Mee-ow": the mouth starts closed, opens wide, then closes again.
+    public static float[] Meow()
+    {
+        double duration = 0.75;
+        int n = (int)(duration * SampleRate);
+        float[] data = new float[n];
+        const int harmonics = 14;
+        double phase = 0.0;
+        for (int i = 0; i < n; i++)
+        {
+            double t = (double)i / n;
+            double pitch = t < 0.35 ? Smooth(430, 720, t / 0.35) : Smooth(720, 380, (t - 0.35) / 0.65);
+            pitch *= 1.0 + 0.012 * Math.Sin(2 * Math.PI * 7.0 * t * duration);
+            phase += 2 * Math.PI * pitch / SampleRate;
+
+            double f1 = t < 0.4 ? Smooth(350, 1000, t / 0.4) : Smooth(1000, 420, (t - 0.55) / 0.45);
+            double f2 = t < 0.4 ? Smooth(2500, 1700, t / 0.4) : Smooth(1700, 900, (t - 0.55) / 0.45);
+
+            double total = 0.0;
+            for (int k = 1; k <= harmonics; k++)
+            {
+                double f = pitch * k;
+                double g = Peak(f, f1, 260) + 0.7 * Peak(f, f2, 320) + 0.12 * Peak(f, 3800, 600);
+                total += Math.Sin(phase * k) * g / Math.Sqrt(k);
+            }
+            double envelope = Smooth(0, 1, t / 0.12) * Smooth(1, 0, (t - 0.6) / 0.4);
+            data[i] = (float)(total * envelope);
+        }
+        return NormalizePeak(data, 0.8f);
+    }
+
+    public static float[] Shatter()
+    {
+        int n = (int)(0.6 * SampleRate);
+        float[] data = new float[n];
+        Random r = new Random(7);
+        double[] freqs = new double[12], starts = new double[12], decays = new double[12];
+        for (int j = 0; j < 12; j++)
+        {
+            freqs[j] = 2200 + r.NextDouble() * 6000;
+            starts[j] = j < 4 ? 0.0 : r.NextDouble() * 0.25;
+            decays[j] = 14 + r.NextDouble() * 22;
+        }
+        for (int i = 0; i < n; i++)
+        {
+            double s = (double)i / SampleRate;
+            double x = (r.NextDouble() * 2 - 1) * Math.Exp(-s * 38) * 1.6;
+            for (int j = 0; j < 12; j++)
+                if (s >= starts[j]) x += Math.Sin(2 * Math.PI * freqs[j] * (s - starts[j])) * Math.Exp(-(s - starts[j]) * decays[j]) * 0.4;
+            data[i] = (float)x;
+        }
+        return NormalizePeak(data, 0.7f);
+    }
+
+    public static float[] Thud()
+    {
+        int n = (int)(0.16 * SampleRate);
+        float[] data = new float[n];
+        Random r = new Random(3);
+        double phase = 0.0;
+        for (int i = 0; i < n; i++)
+        {
+            double s = (double)i / SampleRate;
+            phase += 2 * Math.PI * (90 + 120 * Math.Exp(-s * 45)) / SampleRate;
+            data[i] = (float)(Math.Sin(phase) * Math.Exp(-s * 28) + (r.NextDouble() * 2 - 1) * Math.Exp(-s * 130) * 0.4);
+        }
+        return NormalizePeak(data, 0.7f);
+    }
+
+    static float[] NormalizePeak(float[] data, float peak)
+    {
+        float max = 0.0001f;
+        for (int i = 0; i < data.Length; i++) max = Math.Max(max, Math.Abs(data[i]));
+        for (int i = 0; i < data.Length; i++) data[i] = data[i] / max * peak;
+        int fade = Math.Min(200, data.Length);
+        for (int i = 0; i < fade; i++) data[data.Length - 1 - i] *= (float)i / fade;   // avoids a click at the end
+        return data;
+    }
+}
