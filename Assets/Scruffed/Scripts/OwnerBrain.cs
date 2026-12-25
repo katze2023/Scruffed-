@@ -5,17 +5,20 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class OwnerBrain : MonoBehaviour
 {
-    public enum State { Chores, Investigate, Chase, Search, Grab, Stumble, Holding }
+    public enum State { Chores, Investigate, Chase, Search, Grab, Stumble, Holding, GettingUp }
 
     public CatController cat;
     public OwnerRig rig;
-    [Tooltip("Places he visits while minding his own business.")]
-    public Transform[] chores;
+    [Tooltip("What he does while minding his own business.")]
+    public Chore[] chores;
 
     [Header("Senses")]
     public float viewDistance = 8f;
     public float viewAngle = 62f;
     public float eyeHeight = 1.62f;
+    [Tooltip("How far a crash carries, measured along the way he would have to walk.")]
+    public float hearing = 11f;
+    public float hearingAsleep = 4.5f;
 
     [Header("Speed")]
     public float walkSpeed = 1.15f;
@@ -40,14 +43,19 @@ public class OwnerBrain : MonoBehaviour
     static readonly string[] Finds = { "There you are.", "Tails do not fit behind curtains.", "I can hear you purring." };
     static readonly string[] Falls = { "My back!", "I am fine. I live here now.", "Who put a floor there?" };
     static readonly string[] Catches = { "Gotcha.", "Who is a good... no. You are not.", "Nice try, furball." };
-    static readonly string[] Mutters = { "Did I feed the cat?", "It is too quiet.", "Laundry. Always laundry." };
+    static readonly string[] Wakes = { "Whuh?", "What time is it?", "No. No no no." };
+    static readonly string[] Rises = { "I JUST sat down.", "Every time. Every single time.", "Of course." };
 
-    readonly List<Vector3> path = new List<Vector3>();
+    readonly List<Vector3> path = new List<Vector3>(), probe = new List<Vector3>();
     CharacterController body;
     AudioSource feet;
     AudioClip step;
     PathGrid grid;
-    Vector3 goal, lastSeen, home;
+    Vector3 goal, lastSeen, standing;
+    Quaternion standingTurn;
+    Chore chore, ordered;
+    State pending;
+    float settled;   // 0 on his feet, 1 fully seated or lying down
     float stateTime, waitTime, repath, unseenTime, innocentTime, fallTime, speed, fallSpeed, nextTrip, nextGrab, nextHint, nextMutter;
     int searchesLeft;
     bool arrived, accused;
@@ -57,13 +65,13 @@ public class OwnerBrain : MonoBehaviour
         body = GetComponent<CharacterController>();
         feet = GetComponent<AudioSource>();
         step = CatVoice.MakeClip("Step", SoundSynth.Thud());
-        home = transform.position;
+        standing = transform.position;
+        standingTurn = transform.rotation;
     }
 
     void Start()
     {
-        grid = new PathGrid(new Vector2(-4.5f, -3.5f), new Vector2(4.5f, 3.5f), IsFurniture);
-        nextMutter = 9f;
+        grid = new PathGrid(new Vector2(-6.5f, -9.4f), new Vector2(6.5f, 3.5f), IsFurniture);
         Go(State.Chores);
     }
 
@@ -74,11 +82,15 @@ public class OwnerBrain : MonoBehaviour
         return false;
     }
 
+    /// Asleep people see nothing and hear little.
+    public bool Asleep { get { return chore != null && chore.pose == Chore.Pose.Lie && settled > 0.9f && Mood == State.Chores; } }
+
     // ---------- What he knows ----------
 
     bool CanSee(Vector3 target)
     {
-        Vector3 eye = transform.position + Vector3.up * eyeHeight;
+        if (Asleep) return false;
+        Vector3 eye = transform.position + Vector3.up * Mathf.Lerp(eyeHeight, 1.2f, settled);
         Vector3 to = target - eye;
         if (to.magnitude > viewDistance) return false;
         Vector3 flat = new Vector3(to.x, 0f, to.z);
@@ -92,6 +104,7 @@ public class OwnerBrain : MonoBehaviour
     /// Called whenever something falls over.
     public void HearCrash(Vector3 where, int points)
     {
+        if (grid == null || cat == null) return;
         bool caught = SeesCat && (cat.transform.position - where).magnitude < 2.6f;
         if (caught)
         {
@@ -100,7 +113,10 @@ public class OwnerBrain : MonoBehaviour
         }
         if (Mood == State.Chores || Mood == State.Investigate)
         {
-            if (Mood == State.Chores) Say(Heard);
+            // Big crashes carry further. Walls and closed eyes help the cat.
+            grid.Find(transform.position, where, probe);
+            if (PathGrid.Length(transform.position, probe) > (Asleep ? hearingAsleep : hearing) + points * 0.06f) return;
+            if (Mood == State.Chores) Say(Asleep ? Wakes : settled > 0.5f ? Rises : Heard);
             goal = where;
             Go(State.Investigate);
         }
@@ -137,6 +153,13 @@ public class OwnerBrain : MonoBehaviour
         if (Mood != State.Stumble) Go(State.Chores);
     }
 
+    /// Missions can ask him to be somewhere.
+    public void SendTo(Chore next)
+    {
+        ordered = next;
+        if (Mood == State.Chores && chore != next) Go(State.Chores);
+    }
+
     // ---------- Main loop ----------
 
     void Update()
@@ -155,15 +178,26 @@ public class OwnerBrain : MonoBehaviour
         switch (Mood)
         {
             case State.Chores:
-                wanted = Walk(walkSpeed);
-                working = arrived;
-                if (arrived && (waitTime -= dt) <= 0f) NextChore();
-                if (Time.time > nextMutter)
+                if (chore == null) break;
+                if (!arrived) wanted = Walk(walkSpeed * (ordered != null ? 1.7f : 1f));
+                else if (chore.Settles) Settle(dt);
+                else Face(transform.position + chore.transform.rotation * Vector3.forward, dt, 5f);
+                working = arrived && (chore.pose == Chore.Pose.Stand || (chore.pose == Chore.Pose.Sit && chore.seatHeight > 0.48f));
+                if (arrived && Time.time > nextMutter && chore.lines.Length > 0)
                 {
-                    nextMutter = Time.time + Random.Range(18f, 32f);
-                    Say(Mutters);
+                    nextMutter = Time.time + Random.Range(14f, 24f);
+                    Say(chore.lines);
                 }
+                if (arrived && (waitTime -= dt) <= 0f) Go(State.Chores);
                 if (SeesCat && Stars >= 2) Go(State.Chase);
+                break;
+
+            case State.GettingUp:
+                settled = Mathf.MoveTowards(settled, 0f, dt / (chore.pose == Chore.Pose.Lie ? 1.9f : 0.8f));
+                PlaceOnSeat();
+                if (settled > 0f) break;
+                body.enabled = true;
+                Go(pending);
                 break;
 
             case State.Investigate:
@@ -224,8 +258,13 @@ public class OwnerBrain : MonoBehaviour
                 break;
         }
 
-        Move(wanted, dt);
+        if (body.enabled) Move(wanted, dt);
         if (rig == null) return;
+        bool lying = chore != null && chore.pose == Chore.Pose.Lie;
+        rig.Sit = lying ? 0f : settled;
+        rig.Lie = lying ? settled : 0f;
+        rig.SeatHeight = chore != null ? chore.seatHeight : 0f;
+        rig.Crouching = Mood == State.Chores && arrived && chore != null && chore.pose == Chore.Pose.Crouch;
         float yaw = 0f, pitch = 6f;
         if (SeesCat || Mood == State.Holding)
         {
@@ -267,6 +306,14 @@ public class OwnerBrain : MonoBehaviour
 
     void Go(State next)
     {
+        if (settled > 0f)
+        {
+            // Nobody chases a cat sitting down.
+            pending = next;
+            Mood = State.GettingUp;
+            stateTime = 0f;
+            return;
+        }
         Mood = next;
         stateTime = 0f;
         arrived = false;
@@ -280,8 +327,38 @@ public class OwnerBrain : MonoBehaviour
 
     void NextChore()
     {
-        waitTime = Random.Range(5f, 10f);
-        SetGoal(chores != null && chores.Length > 0 ? chores[Random.Range(0, chores.Length)].position : home);
+        if (chores == null || chores.Length == 0) return;
+        Chore last = chore;
+        chore = ordered;
+        ordered = null;
+        while (chore == null || (chore == last && chores.Length > 1)) chore = chores[Random.Range(0, chores.Length)];
+        waitTime = chore.Settles ? Random.Range(16f, 28f) : Random.Range(6f, 11f);
+        nextMutter = Time.time + Random.Range(3f, 7f);
+        SetGoal(chore.transform.position);
+    }
+
+    // ---------- Chairs and beds ----------
+
+    void Settle(float dt)
+    {
+        if (settled <= 0f)
+        {
+            standing = transform.position;
+            standingTurn = transform.rotation;
+            body.enabled = false;
+        }
+        settled = Mathf.MoveTowards(settled, 1f, dt / (chore.pose == Chore.Pose.Lie ? 2.2f : 1.1f));
+        PlaceOnSeat();
+    }
+
+    /// Slides him between where he stood and the seat.
+    void PlaceOnSeat()
+    {
+        float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(settled * 1.6f));
+        Vector3 p = Vector3.Lerp(standing, chore.seat, t);
+        transform.position = new Vector3(p.x, standing.y, p.z);
+        transform.rotation = Quaternion.Slerp(standingTurn, Quaternion.Euler(0f, chore.seatAngle, 0f), t);
+        speed = 0f;
     }
 
     /// Looks into nearby hiding spots. He is thorough, but not perfect.

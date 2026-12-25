@@ -8,7 +8,12 @@ public class PathGrid
     const float Cell = 0.15f;
     readonly int width, depth;
     readonly Vector2 origin;
-    readonly bool[] blocked;
+    readonly bool[] blocked, done;
+    readonly float[] cost;
+    readonly int[] previous;
+    // Open cells as a binary heap, cheapest first.
+    readonly List<int> heap = new List<int>();
+    readonly List<float> scores = new List<float>();
 
     public PathGrid(Vector2 min, Vector2 max, Func<Vector3, bool> isBlocked)
     {
@@ -17,6 +22,45 @@ public class PathGrid
         depth = Mathf.CeilToInt((max.y - min.y) / Cell);
         blocked = new bool[width * depth];
         for (int i = 0; i < blocked.Length; i++) blocked[i] = isBlocked(Center(i));
+        CloseOffPockets();
+        done = new bool[blocked.Length];
+        cost = new float[blocked.Length];
+        previous = new int[blocked.Length];
+    }
+
+    /// Gaps behind furniture that nobody can walk to would only confuse the search, so everything outside the largest area is blocked.
+    void CloseOffPockets()
+    {
+        int[] area = new int[blocked.Length];
+        int areas = 0, largest = 0, largestSize = 0;
+        Stack<int> open = new Stack<int>();
+        for (int i = 0; i < blocked.Length; i++)
+        {
+            if (blocked[i] || area[i] != 0) continue;
+            int size = 0;
+            area[i] = ++areas;
+            open.Push(i);
+            while (open.Count > 0)
+            {
+                int cell = open.Pop(), x = cell % width, z = cell / width;
+                size++;
+                if (x > 0) Visit(cell - 1, area, areas, open);
+                if (x < width - 1) Visit(cell + 1, area, areas, open);
+                if (z > 0) Visit(cell - width, area, areas, open);
+                if (z < depth - 1) Visit(cell + width, area, areas, open);
+            }
+            if (size <= largestSize) continue;
+            largestSize = size;
+            largest = areas;
+        }
+        for (int i = 0; i < blocked.Length; i++) blocked[i] = area[i] != largest;
+    }
+
+    void Visit(int cell, int[] area, int label, Stack<int> open)
+    {
+        if (blocked[cell] || area[cell] != 0) return;
+        area[cell] = label;
+        open.Push(cell);
     }
 
     Vector3 Center(int i)
@@ -60,6 +104,57 @@ public class PathGrid
         return true;
     }
 
+    void Push(int cell, float score)
+    {
+        heap.Add(cell);
+        scores.Add(score);
+        int i = heap.Count - 1;
+        while (i > 0 && scores[(i - 1) / 2] > scores[i])
+        {
+            Swap(i, (i - 1) / 2);
+            i = (i - 1) / 2;
+        }
+    }
+
+    int Pop()
+    {
+        int top = heap[0], last = heap.Count - 1;
+        Swap(0, last);
+        heap.RemoveAt(last);
+        scores.RemoveAt(last);
+        for (int i = 0; ;)
+        {
+            int child = i * 2 + 1;
+            if (child >= last) return top;
+            if (child + 1 < last && scores[child + 1] < scores[child]) child++;
+            if (scores[i] <= scores[child]) return top;
+            Swap(i, child);
+            i = child;
+        }
+    }
+
+    void Swap(int a, int b)
+    {
+        int cell = heap[a];
+        heap[a] = heap[b];
+        heap[b] = cell;
+        float score = scores[a];
+        scores[a] = scores[b];
+        scores[b] = score;
+    }
+
+    /// Length of a path in metres, from a starting point.
+    public static float Length(Vector3 from, List<Vector3> path)
+    {
+        float total = 0f;
+        foreach (Vector3 p in path)
+        {
+            total += (p - from).magnitude;
+            from = p;
+        }
+        return total;
+    }
+
     /// Fills "path" with corner points from one place to another. Goals inside furniture move to the nearest free floor.
     public bool Find(Vector3 from, Vector3 to, List<Vector3> path)
     {
@@ -68,28 +163,20 @@ public class PathGrid
         if (start < 0 || goal < 0) return false;
         Vector3 target = Center(goal);
 
-        float[] cost = new float[blocked.Length];
-        int[] previous = new int[blocked.Length];
-        bool[] done = new bool[blocked.Length];
-        for (int i = 0; i < cost.Length; i++) cost[i] = float.MaxValue;
-        List<int> open = new List<int> { start };
+        for (int i = 0; i < cost.Length; i++)
+        {
+            cost[i] = float.MaxValue;
+            done[i] = false;
+        }
+        heap.Clear();
+        scores.Clear();
         cost[start] = 0f;
         previous[start] = -1;
+        Push(start, 0f);
 
-        while (open.Count > 0)
+        while (heap.Count > 0)
         {
-            int at = 0;
-            float bestScore = float.MaxValue;
-            for (int i = 0; i < open.Count; i++)
-            {
-                float score = cost[open[i]] + (Center(open[i]) - target).magnitude;
-                if (score >= bestScore) continue;
-                bestScore = score;
-                at = i;
-            }
-            int cell = open[at];
-            open[at] = open[open.Count - 1];
-            open.RemoveAt(open.Count - 1);
+            int cell = Pop();
             if (done[cell]) continue;
             done[cell] = true;
             if (cell == goal) break;
@@ -107,7 +194,7 @@ public class PathGrid
                     if (total >= cost[next]) continue;
                     cost[next] = total;
                     previous[next] = cell;
-                    open.Add(next);
+                    Push(next, total + (Center(next) - target).magnitude);
                 }
         }
         if (!done[goal]) return false;

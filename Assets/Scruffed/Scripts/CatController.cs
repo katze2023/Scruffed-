@@ -21,6 +21,11 @@ public class CatController : MonoBehaviour
     public float runTime = 5f;
     public float recoverTime = 6f;
 
+    [Header("Climbing")]
+    public float climbSpeed = 1.5f;
+    [Tooltip("Seconds a curtain holds before the cat starts sliding down it.")]
+    public float curtainGrip = 1.6f;
+
     [Header("Paw")]
     public float swipeForce = 0.6f;
     public float swipeRange = 0.28f;
@@ -39,13 +44,15 @@ public class CatController : MonoBehaviour
     float coyoteTimer, jumpBuffer;
     float swipeTime = -10f;
     bool wasGrounded = true;
-    float stillTime, revealedUntil;
+    float stillTime, revealedUntil, climbTime, nextClimb;
+    ClimbSurface wall;
 
     public float Speed { get { return Held ? 0f : new Vector2(horizontalVelocity.x, horizontalVelocity.z).magnitude; } }
     /// 1 when rested, 0 when out of breath.
     public float Stamina { get; private set; }
     public bool Exhausted { get; private set; }
     public bool Held { get; private set; }
+    public bool Climbing { get { return wall != null; } }
     /// Sitting still in a hiding spot.
     public bool Hidden { get; private set; }
 
@@ -62,13 +69,18 @@ public class CatController : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, 0.04f);
         if (dt <= 0f || Held) return;
 
-        Locomote(dt);
+        if (Climbing) Climb(dt);
+        else Locomote(dt);
         // While the cursor is free, the first click only returns to the game and does not swipe.
-        if (GameInput.Swipe() && Cursor.lockState == CursorLockMode.Locked && Time.time - swipeTime > swipeCooldown)
+        if (!Climbing && GameInput.Swipe() && Cursor.lockState == CursorLockMode.Locked && Time.time - swipeTime > swipeCooldown)
             DoSwipe();
         if (rig != null)
-            rig.Animate(dt, horizontalVelocity.magnitude, runSpeed, wasGrounded, verticalVelocity,
+        {
+            rig.Climb(Climbing, verticalVelocity, dt);
+            rig.Rest = stillTime > 4f && !Climbing;
+            rig.Animate(dt, horizontalVelocity.magnitude, runSpeed, wasGrounded || Climbing, Climbing ? 0f : verticalVelocity,
                 (Time.time - swipeTime) / 0.24f, voice != null ? voice.MeowAmount() : 0f);
+        }
 
         stillTime = Speed < 0.15f && wasGrounded ? stillTime + dt : 0f;
         Hidden = stillTime > 0.25f && Time.time > revealedUntil && HidingSpot.At(transform.position) != null;
@@ -116,6 +128,49 @@ public class CatController : MonoBehaviour
         if (cc.isGrounded && !wasGrounded && fallSpeed > 2.5f && rig != null)
             rig.Land(fallSpeed);
         wasGrounded = cc.isGrounded;
+
+        // Claws out: jumping at something climbable grabs hold of it.
+        if (wasGrounded || Time.time < nextClimb || direction.sqrMagnitude < 0.25f) return;
+        wall = ClimbSurface.InReach(transform.position, direction);
+        climbTime = 0f;
+        if (wall != null) verticalVelocity = 0f;
+    }
+
+    // ---------- Claws ----------
+
+    /// Jump at a curtain or the sisal wall to hang on. Forward and back climb, sideways shuffles, jump leaps off.
+    void Climb(float dt)
+    {
+        climbTime += dt;
+        Vector2 g = GameInput.Move();
+        bool slipping = wall.curtain && climbTime > curtainGrip;
+        verticalVelocity = slipping ? Mathf.MoveTowards(verticalVelocity, -1.3f, 5f * dt) : g.y * climbSpeed * (wall.curtain ? 0.8f : 1f);
+        if (slipping && wall.Shred() && GameManager.Instance != null) GameManager.Instance.OnShredded(transform.position);
+
+        Vector3 at = wall.Local(transform.position);
+        Vector3 to = new Vector3(Mathf.Clamp(at.x + g.x * 0.8f * dt, wall.width * -0.5f, wall.width * 0.5f), Mathf.Min(at.y + verticalVelocity * dt, wall.height - 0.2f), 0.17f);
+        cc.Move(wall.World(to) - transform.position);
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(wall.Out * -1f), 1f - Mathf.Exp(-16f * dt));
+        horizontalVelocity = Vector3.zero;
+
+        if (GameInput.Jump())
+        {
+            // Pushing sideways or up aims the leap.
+            Vector3 side = wall.transform.rotation * Vector3.right;
+            horizontalVelocity = side * (g.x * 2.8f) + wall.Out * (g.x == 0f ? 2.4f : 0.7f);
+            verticalVelocity = g.y >= 0f ? 5.2f : 1.5f;
+            LetGo();
+        }
+        else if (at.y < 0.02f && verticalVelocity < 0f) LetGo();
+    }
+
+    void LetGo()
+    {
+        wall = null;
+        nextClimb = Time.time + 0.45f;
+        wasGrounded = false;
+        coyoteTimer = 0f;
+        jumpBuffer = 0f;
     }
 
     void DoSwipe()
@@ -156,6 +211,7 @@ public class CatController : MonoBehaviour
     {
         Held = true;
         Hidden = false;
+        wall = null;
         cc.enabled = false;
     }
 
@@ -185,6 +241,7 @@ public class CatController : MonoBehaviour
 
     public void Respawn()
     {
+        wall = null;
         cc.enabled = false;
         transform.position = spawnPoint;
         transform.rotation = Quaternion.identity;

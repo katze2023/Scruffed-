@@ -12,6 +12,7 @@ public class MissionDirector : MonoBehaviour
         public bool survive;         // the timer running out is a win
         public bool loseOwner;       // has to shake off the owner afterwards
         public int reward;
+        public int chore;            // 1: the owner is at his desk, 2: he is asleep
         public Vector3 marker;
         public bool done;
     }
@@ -19,16 +20,21 @@ public class MissionDirector : MonoBehaviour
     public OwnerBrain owner;
     public CatController cat;
     public Transform marker;
+    public Chore deskChore, bedChore;
 
     readonly List<Mission> missions = new List<Mission>
     {
         new Mission { title = "The Vase Job", objective = "Smash Grandma's vase", targets = new[] { "Grandma's vase" }, loseOwner = true, reward = 200,
             passed = "It was ugly anyway.", marker = new Vector3(-0.6f, 0f, 1.5f) },
+        new Mission { title = "Rude Awakening", objective = "Get the owner out of bed", targets = new[] { "Alarm clock", "Bedside lamp", "Glass of water" }, chore = 2,
+            timeLimit = 90f, reward = 300, passed = "It is five in the morning. Breakfast time.", marker = new Vector3(-3.3f, 0f, -4.3f) },
         new Mission { title = "Breakfast Heist", objective = "Knock over the cereal, the mug and the cookie jar", targets = new[] { "Cereal box", "Coffee mug", "Cookie jar" },
-            timeLimit = 75f, reward = 250, passed = "Nobody eats until the cat eats.", marker = new Vector3(3.4f, 0f, 2.2f) },
+            timeLimit = 75f, reward = 250, passed = "Nobody eats until the cat eats.", marker = new Vector3(2.0f, 0f, 1.2f) },
+        new Mission { title = "Conference Call", objective = "Clear the desk while he is on a call", targets = new[] { "Monitor", "Keyboard", "Work mug", "Desk lamp" }, chore = 1,
+            timeLimit = 100f, loseOwner = true, reward = 350, passed = "You are on mute. He is not.", marker = new Vector3(3.65f, 0f, -4.3f) },
         // The cat is not told what this one is about.
         new Mission { title = "Something Is Up", objective = "The owner is acting strange. Stay out of reach", timeLimit = 60f, survive = true, reward = 400,
-            passed = "It was medicine. It is always medicine.", marker = new Vector3(-3.1f, 0f, -2.4f) },
+            passed = "It was medicine. It is always medicine.", marker = new Vector3(0f, 0f, -4.3f) },
         new Mission { title = "Scorched Earth", objective = "Leave nothing standing", targets = new[] { "*" }, reward = 1000,
             passed = "There is nothing left to break.", marker = new Vector3(0.2f, 0f, -0.4f) },
     };
@@ -118,6 +124,8 @@ public class MissionDirector : MonoBehaviour
         if (marker != null) marker.gameObject.SetActive(false);
         GameManager.Instance.Banner(active.title, active.objective, false, 3f);
         if (active.survive && owner != null) owner.SetHunting(true);
+        Chore chore = active.chore == 1 ? deskChore : active.chore == 2 ? bedChore : null;
+        if (chore != null && owner != null) owner.SendTo(chore);
     }
 
     void Finish(bool passed, string line)

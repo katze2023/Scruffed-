@@ -79,6 +79,13 @@ public class GameManager : MonoBehaviour
         if (owner != null) owner.HearCrash(where, points);
     }
 
+    public void OnShredded(Vector3 where)
+    {
+        AddTreats(40);
+        Notify("Curtain shredded!  +40", Gold);
+        if (owner != null) owner.HearCrash(where, 15);
+    }
+
     public void OnGotAway() { Notify("You got away with it", Gold); }
 
     public void OnOwnerFell(Vector3 where)

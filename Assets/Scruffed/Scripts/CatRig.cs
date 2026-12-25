@@ -16,7 +16,17 @@ public class CatRig : BoneRig
     static readonly float[] RunTiming = { 0.5f, 0.6f, 0.08f, 0f };
 
     float stride, stretch = 1f, stretchVelocity, air, run, move;
-    float earTimer = 2f, earTwitch;
+    float earTimer = 2f, earTwitch, climb, climbStride, rest;
+
+    /// Sit down after standing around for a while.
+    public bool Rest { get; set; }
+
+    /// Call before Animate. "speed" is how fast the cat moves up or down the wall.
+    public void Climb(bool climbing, float speed, float dt)
+    {
+        climb = Mathf.MoveTowards(climb, climbing ? 1f : 0f, dt * 7f);
+        if (climbing) climbStride = Mathf.Repeat(climbStride + speed * 1.9f * dt, 1f);
+    }
 
     public void Land(float fallSpeed)
     {
@@ -43,20 +53,24 @@ public class CatRig : BoneRig
         {
             float widthScale = 1f / Mathf.Sqrt(stretch);
             visual.localScale = new Vector3(widthScale, stretch, widthScale);
+            // On a wall the whole cat tips up until its paws point at the wall.
+            visual.localRotation = Quaternion.Euler(climb * -84f, 0f, 0f);
+            visual.localPosition = new Vector3(0f, -0.015f + climb * 0.2f - rest * 0.018f, 0.02f + climb * 0.13f);
         }
+        rest = Mathf.Lerp(rest, Rest && move < 0.05f && grounded ? 1f : 0f, 1f - Mathf.Exp(-5f * dt));
 
         // Spine: folds and unfolds in a gallop, rolls gently in a walk, follows the arc of a jump.
         float gallop = Mathf.Sin(stride * 2f * Mathf.PI + 0.6f) * run * ground;
         float sway = Mathf.Sin(stride * 2f * Mathf.PI) * (1f - run) * ground;
         float arc = Mathf.Clamp(verticalVelocity * -4.5f, -26f, 24f) * air;
-        Pose("Hips", gallop * 7f + arc, sway * 3f, sway * 2.5f);
-        Pose("Spine", gallop * -11f + breath * 0.5f, sway * -3f);
-        Pose("Chest", gallop * -8f + breath * -0.8f, sway * -3f, sway * -2.5f);
+        Pose("Hips", gallop * 7f + arc - rest * 38f, sway * 3f, sway * 2.5f);
+        Pose("Spine", gallop * -11f + breath * 0.5f - rest * 6f, sway * -3f);
+        Pose("Chest", gallop * -8f + breath * -0.8f + rest * 8f, sway * -3f, sway * -2.5f);
 
         // Head stays level while the body moves under it, and tips back to meow.
         float glance = (Mathf.PerlinNoise(time * 0.35f, 3f) - 0.5f) * 46f * (1f - move) * (1f - air);
-        Pose("Neck", gallop * 6f - arc * 0.5f + run * 14f * ground - meow * 12f, glance * 0.4f + sway * 1.5f);
-        Pose("Head", gallop * 6f - arc * 0.4f - run * 10f * ground - meow * 22f, glance * 0.6f + sway * 1.5f);
+        Pose("Neck", gallop * 6f - arc * 0.5f + run * 14f * ground - meow * 12f + rest * 16f + climb * 30f, glance * 0.4f + sway * 1.5f);
+        Pose("Head", gallop * 6f - arc * 0.4f - run * 10f * ground - meow * 22f + rest * 18f + climb * 26f, glance * 0.6f + sway * 1.5f);
 
         earTimer -= dt;
         if (earTimer < 0f)
@@ -84,6 +98,17 @@ public class CatRig : BoneRig
             float lower = front ? lift + air * 16f : lift * 0.85f - air * 22f;
             float paw = front ? lift * 0.7f + reach * 0.35f + air * 20f : -lift * 0.75f + reach * 0.45f + air * 16f;
 
+            // Seated: rump on the floor, back legs folded, front legs straight.
+            upper += rest * (front ? 36f : -28f);
+            lower += rest * (front ? 0f : 52f);
+            paw += rest * (front ? 0f : 14f);
+
+            // Climbing: opposite paws reach in turn.
+            float clawing = Mathf.Sin((climbStride + (i == 0 || i == 3 ? 0f : 0.5f)) * 2f * Mathf.PI);
+            upper = Mathf.Lerp(upper, (front ? -62f : 6f) + clawing * 26f, climb);
+            lower = Mathf.Lerp(lower, front ? 28f - clawing * 14f : -8f - clawing * 12f, climb);
+            paw = Mathf.Lerp(paw, front ? 18f : 10f, climb);
+
             if (i == 0 && swipe >= 0f && swipe < 1f)
             {
                 float hit = Mathf.Sin(swipe * Mathf.PI);
@@ -100,8 +125,9 @@ public class CatRig : BoneRig
         for (int i = 0; i < 6; i++)
         {
             float up = Mathf.Lerp(i == 0 ? 48f : (i < 4 ? 9f : -16f), i == 0 ? 8f : 2f, Mathf.Max(run, air));
+            up = Mathf.Lerp(up, i == 0 ? 30f : -4f, rest);
             float wave = Mathf.Sin(time * (1.7f + speed * 0.8f) - i * 0.75f) * Mathf.Lerp(9f, 5f, run);
-            Pose("Tail" + (i + 1), up + gallop * -6f, wave);
+            Pose("Tail" + (i + 1), up + gallop * -6f, wave + rest * 24f);
         }
     }
 
@@ -109,7 +135,12 @@ public class CatRig : BoneRig
     public void AnimateHeld(float dt, float wriggle)
     {
         stretch = Mathf.MoveTowards(stretch, 1.14f, dt);
-        if (visual != null) visual.localScale = new Vector3(0.94f, stretch, 0.94f);
+        climb = 0f;
+        if (visual != null)
+        {
+            visual.localScale = new Vector3(0.94f, stretch, 0.94f);
+            visual.localRotation = Quaternion.identity;
+        }
         float kick = Mathf.Sin(Time.time * 26f) * Mathf.Lerp(2f, 34f, wriggle);
         Pose("Hips", 34f + kick * 0.2f, 0f, kick * 0.4f);
         Pose("Spine", 10f, kick * 0.3f);

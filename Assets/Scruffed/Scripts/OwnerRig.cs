@@ -1,12 +1,18 @@
 using UnityEngine;
 
-/// Body language for the owner: shuffling, running, reaching, holding a cat at arm's length and falling over.
+/// Body language for the owner: shuffling, running, sitting, sleeping, reaching, holding a cat at arm's length and falling over.
 public class OwnerRig : BoneRig
 {
     [Tooltip("What he carries in his right hand during the medicine mission.")]
     public GameObject carried;
 
-    float stride, move, run, grab, hold, busy;
+    float stride, move, run, grab, hold, busy, sit, lie, squat;
+
+    /// How far he has settled into each pose, from 0 to 1, and the height of what he is on. Set before Animate.
+    public float Sit { set { sit = value; } }
+    public float Lie { set { lie = value; } }
+    public float SeatHeight { get; set; }
+    public bool Crouching { get; set; }
 
     /// True on the frame a foot lands.
     public bool Stepped { get; private set; }
@@ -28,6 +34,7 @@ public class OwnerRig : BoneRig
         run = Mathf.Lerp(run, Mathf.Clamp01((speed - 1.6f) / 1.6f), 1f - Mathf.Exp(-6f * dt));
         grab = Mathf.Lerp(grab, reach, 1f - Mathf.Exp(-20f * dt));
         hold = Mathf.Lerp(hold, holding ? 1f : 0f, 1f - Mathf.Exp(-12f * dt));
+        squat = Mathf.Lerp(squat, Crouching ? 1f : 0f, 1f - Mathf.Exp(-6f * dt));
         busy = Mathf.Lerp(busy, working ? 1f : 0f, 1f - Mathf.Exp(-5f * dt));
 
         float before = stride;
@@ -46,17 +53,21 @@ public class OwnerRig : BoneRig
             flail = Mathf.Clamp01(1f - fall / 0.25f);
         }
         float crouch = grab * (1f - down);
+        float bend = Mathf.Max(crouch, squat);
+        float seat = Mathf.SmoothStep(0f, 1f, sit), bed = Mathf.SmoothStep(0f, 1f, lie);
         if (visual != null)
         {
             float bob = Mathf.Abs(Mathf.Sin(cycle)) * Mathf.Lerp(0.012f, 0.035f, run) * move;
-            visual.localPosition = new Vector3(0f, bob - crouch * 0.27f + down * 0.13f, 0f);
-            visual.localRotation = Quaternion.Euler(down * 84f, 0f, 0f);
+            // Seated, his hips rest just above the cushion. In bed he lies on his back, a chest's depth above the mattress.
+            float height = bob - bend * 0.27f + down * 0.13f + seat * (SeatHeight + 0.11f - 0.94f) + bed * (SeatHeight + 0.13f);
+            visual.localPosition = new Vector3(0f, height, 0f);
+            visual.localRotation = Quaternion.Euler(down * 84f - bed * 88f, 0f, 0f);
         }
 
-        Pose("Hips", run * 5f + crouch * 26f, swing * 5f);
-        Pose("Spine", 3f + run * 5f + crouch * 24f + breath * 0.6f, swing * -4f);
-        Pose("Chest", 3f + run * 3f + crouch * 14f - breath, swing * -5f);
-        Pose("Neck", 4f - run * 5f - crouch * 14f - down * 18f, lookYaw * 0.4f);
+        Pose("Hips", run * 5f + bend * 26f - seat * 6f, swing * 5f);
+        Pose("Spine", 3f * (1f - bed) + run * 5f + bend * 24f + breath * (0.6f + bed * 1.4f), swing * -4f);
+        Pose("Chest", 3f * (1f - bed) + run * 3f + bend * 14f + seat * 4f - breath, swing * -5f);
+        Pose("Neck", 4f - run * 5f - crouch * 14f - down * 18f + bed * 12f, lookYaw * 0.4f);
         Pose("Head", lookPitch - run * 4f - crouch * 12f - down * 22f, lookYaw * 0.6f);
 
         for (int i = 0; i < 2; i++)
@@ -66,9 +77,9 @@ public class OwnerRig : BoneRig
             float leg = Mathf.Sin(cycle + (i == 0 ? 0f : Mathf.PI)) * move;
             float lift = Mathf.Max(0f, Mathf.Cos(cycle + (i == 0 ? 0f : Mathf.PI))) * move;
 
-            Pose("UpperLeg" + side, -leg * Mathf.Lerp(24f, 38f, run) - lift * run * 14f - crouch * 82f + down * 8f * s);
-            Pose("LowerLeg" + side, lift * Mathf.Lerp(38f, 78f, run) + 3f + crouch * 96f + down * 14f);
-            Pose("Foot" + side, leg * 9f - lift * 8f - crouch * 40f + down * 40f);
+            Pose("UpperLeg" + side, -leg * Mathf.Lerp(24f, 38f, run) - lift * run * 14f - bend * 82f + down * 8f * s - seat * 82f - bed * 6f * (1f + s));
+            Pose("LowerLeg" + side, lift * Mathf.Lerp(38f, 78f, run) + 3f + bend * 96f + down * 14f + seat * 84f + bed * 8f * (1f + s));
+            Pose("Foot" + side, leg * 9f - lift * 8f - bend * 40f + down * 40f + bed * 28f);
 
             float armSwing = leg * Mathf.Lerp(20f, 36f, run);
             float upper = armSwing, lower = -10f - run * 62f - Mathf.Max(0f, -leg) * 12f, inward = -13f * s;
@@ -76,6 +87,11 @@ public class OwnerRig : BoneRig
             upper = Mathf.Lerp(upper, -34f + typing, busy);
             lower = Mathf.Lerp(lower, -52f - typing, busy);
             inward = Mathf.Lerp(inward, 4f * s, busy);
+            // Hands in his lap, or by his sides in bed.
+            float lap = seat * (1f - busy);
+            upper = Mathf.Lerp(Mathf.Lerp(upper, -12f, lap), 3f, bed);
+            lower = Mathf.Lerp(Mathf.Lerp(lower, -44f, lap), -6f, bed);
+            inward = Mathf.Lerp(Mathf.Lerp(inward, -4f * s, lap), -7f * s, bed);
             upper = Mathf.Lerp(upper, -96f, crouch);
             lower = Mathf.Lerp(lower, -12f, crouch);
             inward = Mathf.Lerp(inward, -22f * s, crouch);

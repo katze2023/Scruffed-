@@ -8,6 +8,9 @@ public class Toppleable : MonoBehaviour
     public int points = 10;
     public bool breakable;
     public float breakSpeed = 2.8f;
+    public string verb = "toppled";
+    [Tooltip("Turn this off for things that roll, which only count once they are far enough away.")]
+    public bool tips = true;
 
     Vector3 startPosition, startUp;
     float spawnTime;
@@ -24,10 +27,10 @@ public class Toppleable : MonoBehaviour
     void FixedUpdate()
     {
         if (counted || Time.time - spawnTime < 1f) return;
-        bool tipped = Vector3.Angle(transform.up, startUp) > 55f;
+        bool tipped = tips && Vector3.Angle(transform.up, startUp) > 55f;
         bool fell = startPosition.y - transform.position.y > 0.25f;
         bool farAway = (transform.position - startPosition).sqrMagnitude > 1.4f;
-        if (tipped || fell || farAway) MarkToppled("toppled");
+        if (tipped || fell || farAway) MarkToppled(verb);
     }
 
     void OnCollisionEnter(Collision c)
@@ -38,11 +41,11 @@ public class Toppleable : MonoBehaviour
         else if (impact > 1.2f && GameManager.Instance != null) GameManager.Instance.PlayImpact(transform.position, impact);
     }
 
-    void MarkToppled(string verb)
+    void MarkToppled(string how)
     {
         if (counted) return;
         counted = true;
-        if (GameManager.Instance != null) GameManager.Instance.OnToppled(displayName, verb, points, transform.position);
+        if (GameManager.Instance != null) GameManager.Instance.OnToppled(displayName, how, points, transform.position);
     }
 
     void Break()

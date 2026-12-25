@@ -6,24 +6,25 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
-/// Builds the test room and the cat from the top menu: "Scruffed > Build Room".
-public static class RoomBuilder
+/// Builds the apartment, the cat and the owner from the top menu: "Scruffed > Build House".
+/// The floor plan and furniture are in RoomBuilder.House.cs.
+public static partial class RoomBuilder
 {
     const string Root = "Assets/Scruffed";
-    const string ScenePath = Root + "/Scenes/CatRoom.unity";
+    const string ScenePath = Root + "/Scenes/House.unity";
     static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
     static readonly List<Vector4> mapShapes = new List<Vector4>();
 
-    [MenuItem("Scruffed/Build Room")]
+    [MenuItem("Scruffed/Build House")]
     public static void Build()
     {
         if (EditorApplication.isPlaying)
         {
-            EditorUtility.DisplayDialog("Scruffed", "Stop the game first (press Play again), then build the room.", "OK");
+            EditorUtility.DisplayDialog("Scruffed", "Stop the game first (press Play again), then build the house.", "OK");
             return;
         }
         if (File.Exists(ScenePath) && !EditorUtility.DisplayDialog("Scruffed",
-            "The room already exists. Rebuilding it discards any changes you made to the scene by hand.", "Rebuild", "Cancel")) return;
+            "The house already exists. Rebuilding it discards any changes you made to the scene by hand.", "Rebuild", "Cancel")) return;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
         Directory.CreateDirectory(Root + "/Scenes");
@@ -35,16 +36,16 @@ public static class RoomBuilder
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         MixPaints();
         BuildLighting();
-        BuildRoom();
+        BuildHouse();
         PlaceProps();
-        CatController cat = BuildCat(new Vector3(0f, 0.03f, -1.6f));
-        OwnerBrain owner = BuildOwner(new Vector3(1.0f, 0.03f, 2.3f), cat);
+        CatController cat = BuildCat(new Vector3(-0.3f, 0.03f, -2.2f));
+        OwnerBrain owner = BuildOwner(new Vector3(1.2f, 0.03f, 2.3f), cat);
         BuildGame(cat, owner);
 
         AssetDatabase.SaveAssets();
         EditorSceneManager.SaveScene(scene, ScenePath);
         AddSceneToBuildList();
-        EditorUtility.DisplayDialog("Scruffed", "The room is ready. Press Play and make a mess!", "OK");
+        EditorUtility.DisplayDialog("Scruffed", "The house is ready. Press Play and make a mess!", "OK");
     }
 
     static void AddSceneToBuildList()
@@ -150,6 +151,14 @@ public static class RoomBuilder
         m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
     }
 
+    /// A picture that lights itself, such as a television.
+    static void MakeScreen(Material m, float strength)
+    {
+        m.SetTexture("_EmissionMap", m.mainTexture as Texture2D);
+        m.SetColor("_EmissionColor", Color.white * strength);
+        m.EnableKeyword("_EMISSION");
+    }
+
     /// Every material name used by the models in tools/art.
     static void MixPaints()
     {
@@ -208,6 +217,37 @@ public static class RoomBuilder
         MakeTransparent(Surface("Tea", "A33A0C", 0.93f), 0.8f);
         MakeTransparent(Surface("AmberPlastic", "C96A12", 0.85f), 0.72f);
         MakeGlow(Surface("Bulb", "FFE2B0", 0.5f), 6f);
+
+        // The rest of the house
+        Surface("WallBed", "C9CDC4", 1f, "Plaster", 0.35f);
+        Surface("WallCat", "E6CFC0", 1f, "Plaster", 0.35f);
+        Surface("WallStudy", "8FA3A0", 1f, "Plaster", 0.35f);
+        Surface("BathTile", "FFFFFF", 1f, "BathTile", 0.6f);
+        Surface("BathFloor", "FFFFFF", 1f, "BathFloor", 0.6f);
+        Surface("PlayMat", "FFFFFF", 1f, "PlayMat", 0.5f);
+        Surface("Cork", "FFFFFF", 1f, "Cork");
+        Surface("GlobeMap", "FFFFFF", 1f, "GlobeMap");
+        Surface("PrintBoss", "FFFFFF", 1f, "PrintBoss");
+        Surface("PrintEmployee", "FFFFFF", 1f, "PrintEmployee");
+        Surface("PrintCatstle", "FFFFFF", 1f, "PrintCatstle");
+        MakeScreen(Surface("TvScreen", "FFFFFF", 1f, "TvScreen"), 1.3f);
+        MakeScreen(Surface("WorkScreen", "FFFFFF", 1f, "WorkScreen"), 0.9f);
+        MakeGlow(Surface("ClockGlow", "7FE0D0", 0.6f), 2.2f);
+        Surface("Linen", "B9AE9C", 1f, "Fabric", 0.8f);
+        Surface("Duvet", "E9E6DF", 1f, "Fabric", 0.4f);
+        Surface("ArmchairFabric", "B5653F", 1f, "Fabric", 0.9f);
+        Surface("OfficeMesh", "2B2D31", 1f, "Fabric", 0.8f);
+        Surface("Sisal", "C9A673", 1f, "Fabric", 1.4f);
+        Surface("Rope", "CDAE7E", 1f, "Fabric", 1.2f);
+        Surface("Wicker", "B88E5A", 1f, "Fabric", 1.6f);
+        Surface("Towel", "DCE4E2", 0.5f, "Fabric", 1.2f);
+        Surface("FeltPink", "D98A95", 0.5f, "Fabric", 0.6f);
+        Surface("FeltTeal", "4E9C97", 0.5f, "Fabric", 0.6f);
+        Surface("FeltYellow", "E2B040", 0.5f, "Fabric", 0.6f);
+        Surface("Porcelain", "F5F4F0", 0.92f);
+        Surface("Mirror", "E8ECEE", 0.99f, null, 0f, 1f);
+        Surface("LampLinen", "F0E2C6", 0.2f);
+        MakeTransparent(Surface("WineGlass", "1D3A22", 0.94f), 0.88f);
     }
 
     /// Puts one of the models from Assets/Scruffed/Models into the scene and gives it our materials.
@@ -250,7 +290,7 @@ public static class RoomBuilder
         // Furniture big enough to matter also goes on the map.
         Vector3 across = o.transform.rotation * new Vector3(size.x, 0f, 0f), along = o.transform.rotation * new Vector3(0f, 0f, size.z);
         float width = Mathf.Abs(across.x) + Mathf.Abs(along.x), depth = Mathf.Abs(across.z) + Mathf.Abs(along.z);
-        if (width * depth > 0.12f && width < 9f && depth < 6.9f) mapShapes.Add(new Vector4(o.transform.position.x, o.transform.position.z, width, depth));
+        if (width * depth > 0.1f && position.y < 1.6f && (width < 13.3f || depth < 1f)) mapShapes.Add(new Vector4(o.transform.position.x, o.transform.position.z, width, depth));
     }
 
     static Transform Group(string name, Vector3 position, float angle = 0f)
@@ -273,191 +313,6 @@ public static class RoomBuilder
         l.range = range;
         l.shadows = shadows;
         return l;
-    }
-
-    static void BuildLighting()
-    {
-        // Late afternoon sun through the balcony door
-        Light sun = AddLight("Sun", LightType.Directional, new Vector3(6f, 5f, -2f), "FFE3BC", 2.6f, 10f, LightShadows.Soft);
-        sun.transform.rotation = Quaternion.Euler(36f, -64f, 0f);
-        sun.shadowStrength = 1f;
-        RenderSettings.sun = sun;
-
-        // Daylight spilling in from both windows, and the sun bouncing off the floor
-        AddLight("Balcony Fill", LightType.Point, new Vector3(3.6f, 1.6f, -0.1f), "D6E6FF", 2.2f, 7f, LightShadows.None);
-        AddLight("Window Fill", LightType.Point, new Vector3(-0.75f, 1.7f, 2.8f), "D6E6FF", 1.4f, 5f, LightShadows.None);
-        AddLight("Floor Bounce", LightType.Point, new Vector3(2.6f, 0.35f, -0.4f), "FFC892", 0.9f, 5f, LightShadows.None);
-        AddLight("Pendant Light", LightType.Point, new Vector3(1.9f, 1.76f, 0.2f), "FFCF91", 1.6f, 4.5f, LightShadows.Soft);
-
-        string skyPath = Root + "/Materials/Sky.mat";
-        Shader skyShader = Shader.Find("Skybox/Procedural");
-        Material sky = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
-        if (sky == null && skyShader != null)
-        {
-            sky = new Material(skyShader);
-            AssetDatabase.CreateAsset(sky, skyPath);
-        }
-        if (sky != null)
-        {
-            SetFloat(sky, "_Exposure", 1.25f);
-            SetFloat(sky, "_AtmosphereThickness", 0.85f);
-            RenderSettings.skybox = sky;
-        }
-        RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.58f, 0.58f, 0.60f);
-        RenderSettings.ambientEquatorColor = new Color(0.50f, 0.48f, 0.45f);
-        RenderSettings.ambientGroundColor = new Color(0.38f, 0.30f, 0.23f);
-
-        // Gives glass, metal and the floor a real room to reflect
-        ReflectionProbe probe = new GameObject("Reflection Probe").AddComponent<ReflectionProbe>();
-        probe.transform.position = new Vector3(0f, 1.3f, 0f);
-        probe.size = new Vector3(9.2f, 3f, 7.2f);
-        probe.center = new Vector3(0f, 0.1f, 0f);
-        probe.boxProjection = true;
-        probe.resolution = 256;
-        probe.mode = ReflectionProbeMode.Realtime;
-        probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-    }
-
-    static void BuildRoom()
-    {
-        // 9 x 7 metres, 2.8 metres high.
-        Transform room = Group("Room", Vector3.zero);
-        Model("Room", room, Vector3.zero);
-        Model("WindowPanes", room, Vector3.zero);
-        Solid("Floor", room, new Vector3(0f, -0.1f, 0f), new Vector3(9.4f, 0.2f, 7.4f));
-        Solid("Ceiling", room, new Vector3(0f, 2.9f, 0f), new Vector3(9.4f, 0.2f, 7.4f));
-        Solid("Wall Back", room, new Vector3(0f, 1.4f, 3.6f), new Vector3(9.4f, 2.8f, 0.2f));
-        Solid("Wall Front", room, new Vector3(0f, 1.4f, -3.6f), new Vector3(9.4f, 2.8f, 0.2f));
-        Solid("Wall Right", room, new Vector3(4.6f, 1.4f, 0f), new Vector3(0.2f, 2.8f, 7f));
-        Solid("Wall Left", room, new Vector3(-4.6f, 1.4f, 0f), new Vector3(0.2f, 2.8f, 7f));
-        Solid("Window Sill", room, new Vector3(-0.75f, 0.935f, 3.44f), new Vector3(1.76f, 0.03f, 0.2f));
-        Model("Rug", room, new Vector3(-2.2f, 0f, 0.2f));
-
-        // Curtains
-        Model("CurtainRail", room, new Vector3(-0.75f, 2.42f, 3.4f));
-        Model("Curtain", room, new Vector3(-1.62f, 0.01f, 3.4f));
-        Model("Curtain", room, new Vector3(0.13f, 0.01f, 3.4f), 180f);
-        Model("CurtainRail", room, new Vector3(4.4f, 2.42f, -0.1f), 90f).transform.localScale = new Vector3(1.22f, 1f, 1f);
-        Model("Curtain", room, new Vector3(4.4f, 0.01f, -1.44f), 90f);
-        Model("Curtain", room, new Vector3(4.4f, 0.01f, 1.24f), -90f);
-
-        // Pictures
-        Model("FrameHills", room, new Vector3(-4.484f, 1.62f, 0.62f), -90f);
-        Model("FrameWanted", room, new Vector3(-4.484f, 1.62f, -0.18f), -90f);
-
-        // Kitchen counter and the shelf above it
-        Transform kitchen = Group("Kitchen", new Vector3(2.4f, 0f, 3.18f));
-        Model("Kitchen", kitchen, Vector3.zero);
-        Model("WallShelf", kitchen, new Vector3(0f, 1.6f, 0.15f));
-        Solid("Cabinet", kitchen, new Vector3(0f, 0.43f, 0f), new Vector3(3.6f, 0.86f, 0.6f));
-        Solid("Countertop", kitchen, new Vector3(0f, 0.88f, -0.02f), new Vector3(3.7f, 0.04f, 0.64f));
-        Solid("Shelf", kitchen, new Vector3(0f, 1.6f, 0.15f), new Vector3(2.4f, 0.04f, 0.3f));
-        Solid("Tap", kitchen, new Vector3(0.62f, 1.05f, 0.15f), new Vector3(0.05f, 0.3f, 0.16f));
-
-        // Dining table, chairs and lamp
-        Transform table = Group("Dining Table", new Vector3(1.9f, 0f, 0.2f));
-        Model("DiningTable", table, Vector3.zero);
-        Solid("Top", table, new Vector3(0f, 0.7f, 0f), new Vector3(1.7f, 0.05f, 0.95f));
-        for (int i = 0; i < 4; i++)
-            Solid("Leg", table, new Vector3(i % 2 == 0 ? -0.77f : 0.77f, 0.3375f, i < 2 ? -0.4f : 0.4f), new Vector3(0.07f, 0.675f, 0.07f));
-        Model("PendantLamp", table, new Vector3(0f, 2.8f, 0f));
-        Solid("Lamp", table, new Vector3(0f, 1.9f, 0f), new Vector3(0.32f, 0.2f, 0.32f));
-        BuildChair(new Vector3(1.5f, 0f, -0.75f), 172f);
-        BuildChair(new Vector3(2.4f, 0f, 1.15f), 6f);
-
-        // Sofa: back against the wall, facing the room
-        Transform sofa = Group("Sofa", new Vector3(-3.95f, 0f, 0.2f), 90f);
-        Model("Sofa", sofa, Vector3.zero);
-        Solid("Seat", sofa, new Vector3(0f, 0.27f, 0f), new Vector3(2.1f, 0.3f, 0.85f));
-        Solid("Backrest", sofa, new Vector3(0f, 0.61f, -0.29f), new Vector3(2.1f, 0.4f, 0.27f));
-        Solid("Arm Right", sofa, new Vector3(0.97f, 0.5f, 0f), new Vector3(0.16f, 0.17f, 0.85f));
-        Solid("Arm Left", sofa, new Vector3(-0.97f, 0.5f, 0f), new Vector3(0.16f, 0.17f, 0.85f));
-        Solid("Pillow Right", sofa, new Vector3(0.68f, 0.6f, -0.06f), new Vector3(0.38f, 0.36f, 0.2f));
-        Solid("Pillow Left", sofa, new Vector3(-0.66f, 0.6f, -0.06f), new Vector3(0.38f, 0.36f, 0.2f));
-        for (int i = 0; i < 4; i++)
-            Solid("Leg", sofa, new Vector3(i % 2 == 0 ? -0.93f : 0.93f, 0.06f, i < 2 ? -0.34f : 0.34f), new Vector3(0.06f, 0.12f, 0.06f));
-
-        Transform coffee = Group("Coffee Table", new Vector3(-2.2f, 0f, 0.2f));
-        Model("CoffeeTable", coffee, new Vector3(0f, 0.012f, 0f)).transform.localScale = new Vector3(1f, 0.974f, 1f);
-        Solid("Top", coffee, new Vector3(0f, 0.45f, 0f), new Vector3(0.6f, 0.04f, 1.1f));
-        Solid("Lower Shelf", coffee, new Vector3(0f, 0.18f, 0f), new Vector3(0.46f, 0.03f, 0.92f));
-
-        // Bookshelf: the cat can climb it shelf by shelf
-        Transform shelf = Group("Bookshelf", new Vector3(-2.75f, 0f, 3.3f));
-        Model("Bookshelf", shelf, Vector3.zero);
-        Solid("Side Right", shelf, new Vector3(0.78f, 0.8f, 0f), new Vector3(0.04f, 1.6f, 0.34f));
-        Solid("Side Left", shelf, new Vector3(-0.78f, 0.8f, 0f), new Vector3(0.04f, 1.6f, 0.34f));
-        for (int i = 0; i < 3; i++)
-            Solid("Shelf", shelf, new Vector3(0f, 0.1f + i * 0.74f, 0f), new Vector3(1.52f, 0.04f, 0.34f));
-        Solid("Bottom Row", shelf, new Vector3(-0.38f, 0.25f, 0.03f), new Vector3(0.74f, 0.26f, 0.19f));
-        Solid("Basket", shelf, new Vector3(0.45f, 0.225f, 0.01f), new Vector3(0.46f, 0.21f, 0.27f));
-    }
-
-    static void BuildChair(Vector3 position, float angle)
-    {
-        Transform s = Group("Chair", position, angle);
-        Model("Chair", s, Vector3.zero);
-        Solid("Seat", s, new Vector3(0f, 0.465f, 0f), new Vector3(0.42f, 0.05f, 0.42f));
-        Solid("Backrest", s, new Vector3(0f, 0.72f, 0.2f), new Vector3(0.4f, 0.46f, 0.05f));
-        for (int i = 0; i < 4; i++)
-            Solid("Leg", s, new Vector3(i % 2 == 0 ? -0.18f : 0.18f, 0.22f, i < 2 ? -0.18f : 0.19f), new Vector3(0.04f, 0.44f, 0.04f));
-    }
-
-    // ---------- Things to knock over ----------
-
-    /// "basePoint" is where the bottom of the prop touches the surface. "size" is its box collider.
-    static void Prop(string model, string label, Vector3 basePoint, Vector3 size, float mass, int points, bool breakable, float angle = 0f)
-    {
-        GameObject o = new GameObject(label);
-        o.transform.position = basePoint + Vector3.up * (size.y * 0.5f + 0.003f);
-        o.transform.rotation = Quaternion.Euler(0f, angle, 0f);
-        o.AddComponent<BoxCollider>().size = size;
-        Model(model, o.transform, Vector3.up * (size.y * -0.5f));
-        Rigidbody rb = o.AddComponent<Rigidbody>();
-        rb.mass = mass;
-        rb.interpolation = RigidbodyInterpolation.Interpolate;
-        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        Toppleable t = o.AddComponent<Toppleable>();
-        t.displayName = label;
-        t.points = points;
-        t.breakable = breakable;
-    }
-
-    static void PlaceProps()
-    {
-        // Dining table (top at 0.725 m)
-        Vector3 glass = new Vector3(0.068f, 0.13f, 0.068f);
-        Prop("Glass", "Glass", new Vector3(1.3f, 0.725f, -0.05f), glass, 0.2f, 10, true);
-        Prop("Glass", "Glass", new Vector3(1.6f, 0.725f, 0.5f), glass, 0.2f, 10, true);
-        Prop("Glass", "Glass", new Vector3(2.5f, 0.725f, 0.45f), glass, 0.2f, 10, true);
-        Prop("WaterJug", "Water jug", new Vector3(2f, 0.725f, 0.2f), new Vector3(0.11f, 0.26f, 0.11f), 0.6f, 20, true, 40f);
-        Prop("SaltShaker", "Salt shaker", new Vector3(2.25f, 0.725f, 0f), new Vector3(0.044f, 0.1f, 0.044f), 0.12f, 10, false);
-
-        // Counter (top at 0.90 m) and wall shelf (top at 1.62 m)
-        Prop("Mug", "Coffee mug", new Vector3(0.85f, 0.9f, 3f), new Vector3(0.082f, 0.1f, 0.082f), 0.3f, 10, true, 130f);
-        Prop("CookieJar", "Cookie jar", new Vector3(1.85f, 0.9f, 3.15f), new Vector3(0.108f, 0.2f, 0.108f), 0.5f, 15, true);
-        Prop("CerealBox", "Cereal box", new Vector3(2.2f, 0.9f, 3.2f), new Vector3(0.2f, 0.3f, 0.07f), 0.35f, 10, false, -8f);
-        Prop("PillBottle", "Pill bottle", new Vector3(2.5f, 0.9f, 3f), new Vector3(0.054f, 0.12f, 0.054f), 0.15f, 25, false, 190f);
-        Prop("Toaster", "Toaster", new Vector3(3.7f, 0.9f, 3.15f), new Vector3(0.28f, 0.19f, 0.165f), 1.6f, 25, false, -6f);
-        Prop("Vase", "Grandma's vase", new Vector3(2.4f, 1.62f, 3.3f), new Vector3(0.125f, 0.32f, 0.125f), 0.7f, 50, true);
-        Prop("PlateStack", "Stack of plates", new Vector3(3.1f, 1.62f, 3.3f), new Vector3(0.18f, 0.136f, 0.18f), 0.9f, 40, true);
-
-        // Coffee table (top at 0.47 m)
-        Prop("Remote", "TV remote", new Vector3(-2.2f, 0.47f, 0f), new Vector3(0.048f, 0.022f, 0.168f), 0.12f, 10, false, 24f);
-        Prop("TeaGlass", "Tea glass", new Vector3(-2.1f, 0.47f, 0.5f), new Vector3(0.072f, 0.11f, 0.072f), 0.18f, 10, true);
-
-        // Bookshelf (shelf tops at 0.12, 0.86 and 1.60 m)
-        string[] books = { "BookRed", "BookGreen", "BookMustard", "BookNavy" };
-        for (int i = 0; i < 4; i++)
-            Prop(books[i], "Book", new Vector3(-3.25f + i * 0.07f, 0.86f, 3.28f), new Vector3(0.045f, 0.26f, 0.18f), 0.4f, 5, false);
-        Prop("PottedPlant", "Potted plant", new Vector3(-2.35f, 0.86f, 3.27f), new Vector3(0.145f, 0.17f, 0.145f), 0.8f, 20, true);
-        Prop("Trophy", "First place trophy", new Vector3(-2.75f, 1.6f, 3.28f), new Vector3(0.1f, 0.28f, 0.1f), 0.6f, 30, false);
-
-        // Delivery boxes in the corner
-        Prop("BoxLarge", "Delivery box", new Vector3(3.8f, 0f, -2.7f), new Vector3(0.5f, 0.402f, 0.5f), 1.5f, 10, false, 5f);
-        Prop("BoxMedium", "Delivery box", new Vector3(3.8f, 0.407f, -2.7f), new Vector3(0.38f, 0.302f, 0.38f), 0.9f, 10, false, -11f);
-        Prop("BoxSmall", "Delivery box", new Vector3(3.8f, 0.714f, -2.7f), new Vector3(0.25f, 0.222f, 0.25f), 0.5f, 10, false, 17f);
     }
 
     // ---------- Cat ----------
@@ -585,16 +440,7 @@ public static class RoomBuilder
         OwnerBrain brain = o.AddComponent<OwnerBrain>();
         brain.cat = cat;
         brain.rig = rig;
-        Vector3[] spots = { new Vector3(1.4f, 0f, 2.45f), new Vector3(3.0f, 0f, 2.45f), new Vector3(-2.6f, 0f, 2.7f), new Vector3(-0.75f, 0f, 2.9f), new Vector3(-2.9f, 0f, -0.7f), new Vector3(3.8f, 0f, -0.9f) };
-        Transform chores = Group("Chores", Vector3.zero);
-        brain.chores = new Transform[spots.Length];
-        for (int i = 0; i < spots.Length; i++)
-        {
-            Transform t = new GameObject("Chore " + (i + 1)).transform;
-            t.SetParent(chores, false);
-            t.localPosition = spots[i];
-            brain.chores[i] = t;
-        }
+        brain.chores = PlaceChores();
         return brain;
     }
 
@@ -610,13 +456,8 @@ public static class RoomBuilder
 
     static void BuildGame(CatController cat, OwnerBrain owner)
     {
-        Transform hiding = Group("Hiding Spots", Vector3.zero);
-        HidingPlace(hiding, "Behind the left curtain", new Vector3(-1.62f, 0f, 3.3f), 0.38f);
-        HidingPlace(hiding, "Behind the right curtain", new Vector3(0.13f, 0f, 3.3f), 0.38f);
-        HidingPlace(hiding, "Balcony curtain by the boxes", new Vector3(4.25f, 0f, -1.44f), 0.4f);
-        HidingPlace(hiding, "Balcony curtain by the kitchen", new Vector3(4.25f, 0f, 1.24f), 0.4f);
-        HidingPlace(hiding, "Corner by the bookshelf", new Vector3(-4.05f, 0f, 3.2f), 0.42f);
-        HidingPlace(hiding, "Behind the delivery boxes", new Vector3(4.25f, 0f, -3.2f), 0.45f);
+        PlaceHidingSpots();
+        PlaceClimbSurfaces();
 
         // The mission marker: a soft column of light
         Material glow = Surface("Marker", "FFC838", 0.2f);
@@ -641,6 +482,8 @@ public static class RoomBuilder
         manager.owner = missions.owner = hud.owner = owner;
         manager.missions = hud.missions = missions;
         missions.marker = holder;
+        missions.deskChore = desk;
+        missions.bedChore = bed;
         hud.mapShapes = mapShapes.ToArray();
     }
 
