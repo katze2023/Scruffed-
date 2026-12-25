@@ -3,7 +3,7 @@
 Run run.sh first. Each shot is (name, pose, eye, look at, field of view, width, height, samples, exposure):
 python tools/test/preview.py "[('room', 'idle', (0, 1, -3.4), (0, .4, -1.2), 58, 960, 540, 10, -.4)]"
 """
-import sys,math,numpy as np,bpy
+import os,sys,math,numpy as np,bpy
 from mathutils import Matrix,Vector
 from pathlib import Path
 R=Path(__file__).resolve().parents[2]; OUT=Path(__file__).resolve().parent/'out'; shots=eval(sys.argv[1])
@@ -45,12 +45,14 @@ def build(m):
     mu2=N('ShaderNodeMix'); mu2.data_type='RGBA'; mu2.blend_type='MULTIPLY'; mu2.inputs[0].default_value=1; K(mu.outputs[2],mu2.inputs[6]); K(ao.outputs[0],mu2.inputs[7])
     em=N('ShaderNodeEmission'); K(mu2.outputs[2],em.inputs[0]); em.inputs[1].default_value=1-float(p.get('_Metallic',0))
     if '_EmissionColor' in p: em.inputs[0].default_value=(*[float(x) for x in p['_EmissionColor'].split()],1); [T.links.remove(k) for k in list(em.inputs[0].links)]
+    if '_EmissionMap' in p: K(t.outputs[0],em.inputs[0]); em.inputs[1].default_value=float(p['_EmissionColor'].split()[0])
     ad=N('ShaderNodeAddShader'); K(b.outputs[0],ad.inputs[0]); K(em.outputs[0],ad.inputs[1]); last=ad.outputs[0]
     if al<1:
         tr=N('ShaderNodeBsdfTransparent'); gl=N('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value=.03
         m1=N('ShaderNodeMixShader'); m1.inputs[0].default_value=al; K(tr.outputs[0],m1.inputs[1]); K(last,m1.inputs[2]); fr=N("ShaderNodeFresnel"); fr.inputs[0].default_value=1.4; m2=N("ShaderNodeMixShader"); bf=N("ShaderNodeMath"); bf.operation="MULTIPLY_ADD"; g2=N("ShaderNodeNewGeometry"); K(g2.outputs["Backfacing"],bf.inputs[0]); bf.inputs[1].default_value=-1; K(fr.outputs[0],bf.inputs[2]); bf.use_clamp=True; K(bf.outputs[0],m2.inputs[0]); K(m1.outputs[0],m2.inputs[1]); K(gl.outputs[0],m2.inputs[2]); last=m2.outputs[0]
     if '_Cutoff' in p and p.get('_AlphaClip')=='1':
         gt=N('ShaderNodeMath'); gt.operation='GREATER_THAN'; K(t.outputs[1],gt.inputs[0]); gt.inputs[1].default_value=float(p['_Cutoff']); tr=N('ShaderNodeBsdfTransparent'); mx=N('ShaderNodeMixShader'); K(gt.outputs[0],mx.inputs[0]); K(tr.outputs[0],mx.inputs[1]); K(last,mx.inputs[2]); last=mx.outputs[0]
+    if n=='Ceiling' and os.environ.get('NO_CEILING'): last=N('ShaderNodeBsdfTransparent').outputs[0]   # for floor plans
     K(last,out.inputs[0])
 cache={}; poses={l.split('|')[0]:l.rstrip('\n').split('|')[1:] for l in open(OUT/'poses.txt')}; SK={'Cat':[l.split('|') for l in open(OUT/'skeleton.txt')],'Owner':[l.split('|') for l in open(OUT/'skeleton_owner.txt')]}; bottle=[]
 cat=[]; catM=None
