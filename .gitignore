@@ -44,3 +44,6 @@ Desktop.ini
 
 # Test output
 /tools/test/out/
+/tools/test/ApiCheck/bin/
+/tools/test/ApiCheck/obj/
+!/tools/test/ApiCheck/ApiCheck.csproj

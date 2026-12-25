@@ -148,7 +148,7 @@ The owner's body and facial expressions start from the [MakeHuman](https://githu
 
 ### Testing without Unity
 
-`tools/test/run.sh` compiles the game against a small stand-in for Unity, builds the house and plays ten minutes against the real owner AI. `tools/test/check_plan.py` checks the floor plan itself, and `tools/test/check_layout.py` looks for props that overlap or float. It checks the logic, not the look, and does not replace a run in the editor. `tools/test/preview.py` renders the result in Blender. `tools/test/Clips.cs` acts out short scenes with the real controllers, and `tools/test/flipbook.py` draws them as contact sheets to check every step of a movement. `tools/test/film.py` turns them into the animation above.
+`tools/test/run.sh` compiles the game against a small stand-in for Unity, builds the house and plays ten minutes against the real owner AI. `tools/test/ApiCheck` compares every Unity call in the code with the C# source that Unity publishes for reference (6.3, Input System and URP), so a wrong or outdated call shows up before the editor is opened. `tools/test/check_plan.py` checks the floor plan itself, and `tools/test/check_layout.py` looks for props that overlap or float. It checks the logic, not the look, and does not replace a run in the editor. `tools/test/preview.py` renders the result in Blender. `tools/test/Clips.cs` acts out short scenes with the real controllers, and `tools/test/flipbook.py` draws them as contact sheets to check every step of a movement. `tools/test/film.py` turns them into the animation above.
 
 ## Roadmap
 
