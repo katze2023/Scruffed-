@@ -316,7 +316,7 @@ def b(p):
     return -p[0], -p[2], p[1]
 
 
-def make_object(name, verts, faces, uvs, mats, face_mats, w, rig):
+def make_object(name, verts, faces, uvs, mats, face_mats, w, rig, bones=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata([b(p) for p in verts], [], [tuple(reversed(f)) for f in faces.tolist()])
     lay = me.uv_layers.new(name="UVMap")
@@ -327,7 +327,7 @@ def make_object(name, verts, faces, uvs, mats, face_mats, w, rig):
     me.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
-    for i, n in enumerate(BONES):
+    for i, n in enumerate(bones or BONES):
         g = ob.vertex_groups.new(name=n)
         idx = np.nonzero(w[:, i] > 1e-3)[0]
         for k in idx.tolist():
