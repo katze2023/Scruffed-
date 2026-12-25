@@ -17,10 +17,23 @@ Early prototype, in active development. Right now it is single-player: you are t
 
 ## The apartment
 
-![Floor plan](docs/floor-plan.jpg)
+![Floor plan with room sizes](docs/floor-plan-drawing.png)
+![The same plan in 3D, seen from above](docs/floor-plan.jpg)
 ![Rooms](docs/preview-rooms.jpg)
 
-A seventh-floor New York apartment of about 1,800 square feet (165 m²): a living room with an open kitchen and breakfast bar, a hall, a bedroom, a cat room with a climbing wall, a study and a bathroom. Exposed brick, steel loft windows with a fire escape, a radiator that never quite works, and water towers across the street. Small cat flaps link the back rooms, so the cat has shortcuts the owner cannot use.
+Apartment 7C is a prewar New York "classic seven" after a modern renovation: 1,666 square feet (155 m²) of rooms on the seventh floor. The bones follow real floor plans. The front door opens into a gallery, the living room and bedrooms face the street, the bathrooms share one stack of pipes and the quiet rooms look out on a light court. The renovation opened the kitchen up to the living room, put the study behind steel and glass and turned one closet over to the cat.
+
+| Room | Apartment 7C | [Two real apartments](https://www.brownstoner.com/real-estate-market/classic-six-apartment-nyc-brooklyn-eastern-parkway-definition-features/) |
+|---|---|---|
+| Living room | 24'11" × 15'5" | 21'2" × 13'7", 26' × 13' |
+| Kitchen and dining | 17'8" × 20'11" | two rooms: 18'10" × 14'1" and 19'3" × 6'7", 20'10" × 12'2" and 22'7" × 6'10" |
+| Primary bedroom | 15'1" × 15'5" | 16'7" × 11'8", 17'7" × 15'2" |
+| Second bedroom (cat room) | 12'2" × 13'2" | 14'7" × 11'7", 14'3" × 12' |
+| Gallery | 6'11" × 17'0" | 6'10" × 20'11", 9'4" × 12'5" |
+
+The plan lives in [`tools/art/plan.py`](tools/art/plan.py). The walls, the collision boxes, the map in the corner of the screen and the drawing above all come from that one file, and `tools/test/check_plan.py` checks it against New York room size and daylight rules and common kitchen planning distances.
+
+Three cat flaps link the back rooms, so the cat has shortcuts the owner cannot use.
 
 ## How it plays
 
@@ -30,7 +43,7 @@ An open-world crime game, except that the city is outside, the world is one apar
 - **Anger stars.** The owner reacts to what he knows. Smash a vase in front of him and he comes after you. Do it out of sight and he only investigates the noise, unless he finds you next to the pieces.
 - **A house that gets used.** The owner cooks, watches television, works at his desk, does the laundry and sleeps. While he is asleep he sees nothing and hears little, and getting out of a chair costs him time.
 - **Climbing.** Jump at the sisal wall or a curtain to hang on. Curtains give way after a moment, and the owner notices.
-- **Hiding.** Sit still behind a curtain, under the bed or in the cardboard castle to vanish. He does check hiding spots. For small crimes, sitting still and looking innocent also works.
+- **Hiding.** Sit still behind a curtain, under the shirts in the dressing room, next to the washing machine or in the cardboard castle to vanish. He does check hiding spots, and he can see you through glass doors. For small crimes, sitting still and looking innocent also works.
 - **Getting scruffed.** If he grabs you, mash Space to wriggle free before you lose treats and dignity.
 - **Slapstick.** Things you knock over stay on the floor, and he can trip over them while running.
 
@@ -50,7 +63,7 @@ The cat is never told what the owner is up to and has to work it out from what t
 
 1. Install **Unity 6.3 LTS** through Unity Hub and create a project from the **3D (URP)** template.
 2. Copy the contents of this repository's `Assets` folder into your project's `Assets` folder. Alternatively, run `python tools/build_package.py` and import the resulting package.
-3. In the top menu, choose **Scruffed > Build House**. This also adjusts the project's URP shadow distance and anti-aliasing for a small indoor room.
+3. In the top menu, choose **Scruffed > Build House**. This also adjusts the project's URP shadow distance, anti-aliasing and rendering path (Forward+) for an indoor scene with many lamps.
 4. Press **Play**.
 
 ## Controls
@@ -86,11 +99,11 @@ Everything lives in `Assets/Scruffed`.
 | `Scripts/GameManager.cs` | Treats, combos, messages and slow motion |
 | `Scripts/Hud.cs` | Map, stars, mission text, subtitles and banners |
 | `Scripts/SoundSynth.cs` | Placeholder sounds generated in code |
-| `Scripts/CityAmbience.cs`, `Spin.cs` | Distant traffic, and the ceiling fan |
+| `Scripts/CityAmbience.cs`, `Spin.cs`, `Flicker.cs` | Distant traffic, the ceiling fan and the fire |
 | `Scripts/GameInput.cs` | Keyboard and mouse bindings |
 | `Editor/RoomBuilder.cs` | The menu that builds everything, plus materials, the cat and the owner |
-| `Editor/RoomBuilder.House.cs` | The floor plan: furniture, lights, props, chores, hiding spots and climbing surfaces |
-| `Data/*.txt` | Collision boxes, written by `tools/art/make_house.py` |
+| `Editor/RoomBuilder.House.cs` | Where everything stands: furniture, lights, props, chores, hiding spots and climbing surfaces |
+| `Data/*.txt` | Walls, rooms, doors and collision boxes, written by `tools/art/make_house.py` |
 | `Editor/Urp/UrpLook.cs` | Tone mapping, bloom and other image settings |
 
 ### Art
@@ -98,17 +111,18 @@ Everything lives in `Assets/Scruffed`.
 Every model and texture is original and generated by the scripts in `tools/art`, so any of them can be changed and rebuilt:
 
 ```
-pip install bpy numpy opencv-python scikit-image pillow
+pip install bpy numpy opencv-python scikit-image pillow cairocffi
 python tools/art/make_textures.py
 python tools/art/make_models.py
-python tools/art/make_house.py   # also runs make_american.py
+python tools/art/make_house.py               # shell, city, kitchen and furniture, or only the parts you name
 python tools/art/make_cat.py
 python tools/art/make_owner.py
+python tools/art/draw_plan.py --furnished    # the floor plan drawing
 ```
 
 ### Testing without Unity
 
-`tools/test/run.sh` compiles the game against a small stand-in for Unity, builds the house and plays ten minutes against the real owner AI. `tools/test/check_layout.py` then looks for props that overlap or float. It checks the logic, not the look, and does not replace a run in the editor. `tools/test/preview.py` renders the result in Blender.
+`tools/test/run.sh` compiles the game against a small stand-in for Unity, builds the house and plays ten minutes against the real owner AI. `tools/test/check_plan.py` checks the floor plan itself, and `tools/test/check_layout.py` looks for props that overlap or float. It checks the logic, not the look, and does not replace a run in the editor. `tools/test/preview.py` renders the result in Blender.
 
 ## Roadmap
 
@@ -117,6 +131,7 @@ python tools/art/make_owner.py
 - [ ] First test in Unity and movement tuning
 - [x] The owner, anger stars, hiding and the first missions
 - [x] A New York apartment, with a cat that climbs and an owner who uses the furniture
+- [x] A floor plan based on real apartments
 - [ ] Two-player networking
 - [ ] Second player as the owner, with a full medicine mission
 - [ ] Dinner, bath, brushing and nail trim missions
@@ -127,7 +142,9 @@ python tools/art/make_owner.py
 
 **Scruffed**, bir oyuncunun kediyi, diğerinin sahibini oynadığı iki kişilik bir ev komedisi. Sahibin yapılacak işleri var, kedinin ise başka planları. Oyunun adı "ensesinden yakalanmış" anlamına geliyor.
 
-**Nasıl oynanıyor:** Açık dünya suç oyunu gibi, ama dünya tek bir ev, suçlu da bir kedi. Ev, New York'ta yedinci katta bir apartman dairesi: tuğla duvarlar, çelik çerçeveli pencereler, yangın merdiveni, dışarıda su kuleleri ve şehir silueti. Amerikan mutfaklı büyük bir salon, koridor, yatak odası, tırmanma duvarlı kedi odası, çalışma odası ve banyo var. Kedi perdelere ve sisal duvara tırmanabiliyor, odalar arasındaki küçük kedi geçitlerini kullanabiliyor. Sahip yemek yapıyor, televizyon izliyor, çalışıyor ve uyuyor; uyurken görmüyor ve az duyuyor. Serbestçe dolaş, ortalığı dağıt ya da parlayan işarete girip görev başlat. Sahip gördüğüne ve anladığına göre kızar: gözünün önünde vazo kırarsan kovalar, görmediyse yalnızca sesi araştırır. Perde arkasında kıpırdamadan durursan saklanırsın. Yakalanırsan Boşluk tuşuna hızla basarak kurtulmaya çalış.
+**Nasıl oynanıyor:** Açık dünya suç oyunu gibi, ama dünya tek bir ev, suçlu da bir kedi. Ev, New York'ta yedinci katta bir apartman dairesi. Kedi perdelere ve sisal duvara tırmanabiliyor, odalar arasındaki küçük kedi geçitlerini kullanabiliyor. Sahip yemek yapıyor, televizyon izliyor, çalışıyor ve uyuyor; uyurken görmüyor ve az duyuyor. Serbestçe dolaş, ortalığı dağıt ya da parlayan işarete girip görev başlat. Sahip gördüğüne ve anladığına göre kızar: gözünün önünde vazo kırarsan kovalar, görmediyse yalnızca sesi araştırır. Perde arkasında ya da dolaptaki gömleklerin altında kıpırdamadan durursan saklanırsın. Yakalanırsan Boşluk tuşuna hızla basarak kurtulmaya çalış.
+
+**Ev:** 7C numaralı daire, savaş öncesinden kalma üç yatak odalı bir New York dairesinin ("classic seven") modern tadilat görmüş hali; odaların toplamı 155 m². Düzeni gerçek kat planlarına dayanıyor: kapı bir antreye açılıyor, salon ve yatak odaları sokağa bakıyor, banyolar aynı su tesisatını paylaşıyor, sakin odalar iç avluya bakıyor. Tadilatta mutfak salona açılmış, çalışma odası çelik ve cam bir bölmenin arkasına alınmış, bir dolap da kediye verilmiş. Plan `tools/art/plan.py` dosyasında; duvarlar, çarpışma kutuları, oyundaki harita ve yukarıdaki çizim aynı dosyadan üretiliyor.
 
 **Durum:** Geliştirmenin başındayız. Şimdilik tek kişilik: kediyi sen, sahibi bilgisayar oynuyor. Oyun mantığı Unity dışında bir simülasyonla denendi, ama proje henüz Unity içinde çalıştırılmadı. Sesler geçici. Yukarıdaki görseller Blender önizlemesidir. Bütün modeller ve dokular bu proje için `tools/art` içindeki kodlarla üretildi.
 
