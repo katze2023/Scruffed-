@@ -171,7 +171,7 @@ def bed(Piece):
                 s, t = i / nx * 2 - 1, j / nz
                 x, z = s * drop, z0 + (z1 - z0) * t
                 over, foot = max(0, abs(x) - .81), max(0, -.98 - z)
-                n = noise.noise(Vector((x * 2.6, z * 2.6, 4 + lift * 90))) * .03 + noise.noise(Vector((x * 7, z * 7, 9))) * .011
+                n = noise.noise(Vector((x * 2.6, z * 2.6, 4))) * .03 + noise.noise(Vector((x * 7, z * 7, 9))) * .011      # the throw follows the duvet
                 y = .75 + lift + n - over * 1.45 - foot * 1.6 + .018 * math.sin(z * 9 + 3 * n) * (over > 0)
                 row.append(m.bm.verts.new((math.copysign(min(abs(x), .83 + lift + .03 * over + .3 * abs(n)), x), y, max(z, -1.03 - lift - .1 * abs(n)))))
             rows.append(row)
@@ -179,11 +179,15 @@ def bed(Piece):
         m.finish(m.two_sided(faces), mat)
     cover(-1.09, .5, 0, 1.03, "Duvet")
     cover(-.98, -.42, .014, 1.02, "Plaid")
-    for x, z, a, mat, w in ((-.41, .80, 4, "Paper", .70), (.41, .80, -5, "Paper", .70), (-.38, .60, -3, "Linen", .62), (.40, .60, 6, "Linen", .62)):
-        m.cushion((0, 0, 0), (w, .17, .42), mat, .05, .05, .008, matrix=rot(-34, a, 0, (x, .92 - (.8 - z) * .3, z)))
-    m.cushion((0, 0, 0), (.42, .15, .30), "BookNavy", .045, .04, .006, matrix=rot(-40, 5, 0, (.02, .88, .42)))
+    # Decorative ones upright against the headboard, the ones for sleeping flat in front of them
+    for x, a in ((-.38, -3), (.40, 5)):
+        m.cushion((0, 0, 0), (.64, .15, .44), "Linen", .05, .05, .008, matrix=rot(-66, a, 0, (x, .985, .85)))
+    for x, a in ((-.40, 3), (.41, -4)):
+        m.cushion((0, 0, 0), (.70, .15, .44), "Paper", .05, .05, .010, matrix=rot(-7, a, 0, (x, .825, .60)))
+    m.cushion((0, 0, 0), (.42, .15, .30), "BookNavy", .045, .04, .006, matrix=rot(-48, -9, 0, (-.33, .985, .66)))
     m.solid((0, .59, 0), (1.66, .32, 2.0))
-    m.solid((0, .86, .7), (1.5, .2, .5))
+    m.solid((0, .82, .62), (1.5, .14, .48))
+    m.solid((0, .96, .90), (1.4, .42, .14))
     m.export()
 
 

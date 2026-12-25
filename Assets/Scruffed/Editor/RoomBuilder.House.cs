@@ -534,7 +534,7 @@ public static partial class RoomBuilder
     {
         Transform p = Group("Chores", Vector3.zero);
         desk = Seat(AddChore(p, "Work at the desk", -0.95f, 3.3f, 0f, Chore.Pose.Sit, OwnerRig.Act.Type, "Why is the cat in the budget twice?", "Per my last email...", "Yes, I can hear you. No, that was the cat."), -1.72f, 3.94f, 0f, 0.51f);
-        bed = Seat(AddChore(p, "Sleep", -5.45f, 3.95f, 180f, Chore.Pose.Lie, OwnerRig.Act.None, "Zzz...", "Five more minutes.", "Zzz... not the vase... zzz..."), -6.1f, 3.05f, 90f, 0.70f);
+        bed = Seat(AddChore(p, "Sleep", -5.45f, 3.95f, 180f, Chore.Pose.Lie, OwnerRig.Act.None, "Zzz...", "Five more minutes.", "Zzz... not the vase... zzz..."), -5.88f, 3.16f, 90f, 0.70f);
         return new[]
         {
             desk,

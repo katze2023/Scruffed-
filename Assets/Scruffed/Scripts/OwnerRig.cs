@@ -317,8 +317,9 @@ public class OwnerRig : BoneRig
         float bed = Mathf.Max(lie, 0f);
         if (bed > 0f)
         {
-            target = Vector3.Lerp(target, f.foot.restPoint + new Vector3(f.side * 0.02f, 0.015f + (f.side > 0f ? 0.05f : 0f), f.side > 0f ? 0.03f : 0f), bed);
-            turned = Quaternion.Slerp(turned, Quaternion.Euler(28f, f.side * 18f, 0f), bed);
+            // One leg straight, the other one pulled up a little, toes falling outwards
+            target = Vector3.Lerp(target, f.foot.restPoint + (f.side > 0f ? new Vector3(0.03f, 0.02f, 0.01f) : new Vector3(-0.07f, 0.13f, 0f)), bed);
+            turned = Quaternion.Slerp(turned, Quaternion.Euler(28f, f.side * (f.side > 0f ? 22f : 48f), 0f), bed);
             flat = turned;
         }
         // Knees point where the feet point, and further out in a crouch.
@@ -351,8 +352,8 @@ public class OwnerRig : BoneRig
         Turn(hips, Quaternion.Euler(hipsPitch, walk * Mathf.Cos(cycle) * -5f * stomp + run * Mathf.Cos(cycle) * -7f, (walk * Mathf.Cos((stride - 0.12f) * 2f * Mathf.PI) * -3.5f + bank * 0.5f) * up), shift);
 
         float round = (2f + run * 1.5f + lean * 0.25f + depth * 24f + squat * 16f + peek * 16f + spent * 16f - recoil * 7f - slide * 6f + hold * -4f) * standing * up;
-        Pose(spine, round + seat * (desk ? 6f : 5f) + air * 0.35f + bed * 1f - f.fours * 6f + f.seat * 14f, Mathf.Cos(cycle) * (walk * 4.5f * stomp + run * 7f), bank * 0.3f);
-        Pose(chest, round * 0.7f + seat * (desk ? 6f : 8f) - air * 0.55f - f.fours * 8f + f.seat * 8f, Mathf.Cos(cycle) * (walk * 6f * stomp + run * 10f) + gaze.x * 0.14f * standing, bank * 0.2f);
+        Pose(spine, round + seat * (desk ? 6f : 5f) + air * 0.35f + bed * 5f - f.fours * 6f + f.seat * 14f, Mathf.Cos(cycle) * (walk * 4.5f * stomp + run * 7f), bank * 0.3f);
+        Pose(chest, round * 0.7f + seat * (desk ? 6f : 8f) - air * 0.55f + bed * 9f - f.fours * 8f + f.seat * 8f, Mathf.Cos(cycle) * (walk * 6f * stomp + run * 10f) + gaze.x * 0.14f * standing, bank * 0.2f);
     }
 
     // ---------- Head ----------
@@ -411,6 +412,8 @@ public class OwnerRig : BoneRig
         h.grip = Mathf.Lerp(14f, 52f, m.temper * move) + run * 18f + (i == 0 && carried != null && carried.activeSelf ? 30f : 0f);
         float rate = 9f;
         if (lie < 0.5f) Occupy(h, i, m, time);
+        else if (i == 0) { Send(h, new Vector3(0.50f, 1.34f, -0.03f), new Vector3(1f, 0.25f, 0.05f), new Vector3(0f, 0.1f, 1f), 24f); rate = 4f; }   // flung across the bed
+        else { Send(h, new Vector3(-0.05f, 1.10f, 0.175f + Mathf.Sin(breath) * 0.005f), new Vector3(1f, 0.1f, 0.05f), new Vector3(0f, 0.05f, -1f), 12f); rate = 4f; }   // and one on his stomach
         if (hold > 0.3f || m.holding)
         {
             // The right hand has the cat. The left one has an opinion.
