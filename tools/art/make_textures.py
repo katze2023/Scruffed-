@@ -587,10 +587,88 @@ def fire():
     save("Flames", rgb, .2)
 
 
+def knitwear():
+    """What the owner wears: a heather grey T-shirt, navy sweatpants and mustard socks. The cat has contributed."""
+    def cat_hair(n, count, longest, seed):
+        rng = np.random.default_rng(seed)
+        light, dark = np.zeros((n, n), np.uint8), np.zeros((n, n), np.uint8)
+        for i in range(count):
+            p, a, bend = rng.random(2) * n, rng.uniform(0, 6.28), rng.normal(0, .035)
+            pts = [p]
+            for _ in range(int(rng.uniform(.35, 1) * longest / 4)):
+                a += bend
+                pts.append(pts[-1] + 4 * np.array((math.cos(a), math.sin(a))))
+            pts = np.array(pts)
+            for dx in (-n, 0, n):     # across the edge of the tile and back in on the other side
+                for dy in (-n, 0, n):
+                    cv2.polylines(light if i % 4 else dark, [np.round((pts + (dx, dy)) * 16).astype(np.int32)], False, int(rng.uniform(110, 230)), 1, cv2.LINE_AA, 4)
+        return light.astype(np.float32) / 255, dark.astype(np.float32) / 255
+
+    def knit(n, columns, seed):
+        y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n * columns
+        x = x + (noise(n, 14, 5, seed) - .5) * 1.6
+        loop = np.abs(np.sin(x * np.pi))
+        return loop ** .7 * (.72 + .28 * np.abs(np.sin((y * 1.25 + (x % 1 - .5).__abs__() * .9) * np.pi)))
+
+    n = 1024
+    k = knit(n, 300, 401)
+    heather = .6 * noise(n, 330, 150, 402) + .4 * noise(n, 160, 70, 403)
+    rgb = np.array((.565, .580, .595)) * (.86 + .14 * k + .42 * (heather - .5) + .05 * (fractal(n, 4, 404, 3) - .5))[..., None]
+    light, dark = cat_hair(n, 26, 90, 405)
+    rgb = mix(mix(rgb, np.full_like(rgb, .90), light * .75), np.full_like(rgb, .07), dark * .7)
+    save("Jersey", rgb, .16, k * .5 + .25 * noise(n, 220, seed=406) + .4 * noise(n, 9, 14, 407), .8)
+    shirt = rgb
+
+    k = knit(n, 230, 411)
+    pill = np.clip((noise(n, 90, seed=412) - .72) * 6, 0, 1)
+    rgb = np.array((.128, .158, .235)) * (.78 + .26 * k + .5 * (noise(n, 260, 120, 413) - .5) + .14 * (fractal(n, 4, 414, 3) - .5) + .25 * pill)[..., None]
+    light, dark = cat_hair(n, 105, 105, 415)
+    rgb = mix(mix(rgb, np.full_like(rgb, .86), light * .72), np.full_like(rgb, .03), dark * .6)
+    save("Sweatpants", rgb, .12, k * .9 + .6 * pill + .4 * noise(n, 240, seed=416), 1.3)
+
+    n = 512
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n
+    rib = .5 + .5 * np.cos(x * 36 * 2 * np.pi)
+    stitch = np.abs(np.sin((y * 70 + np.abs((x * 72) % 1 - .5)) * np.pi))
+    h = rib * .75 + stitch * .3
+    rgb = np.ones(3) * (.62 + .33 * rib + .15 * (stitch - .5) + .28 * (noise(n, 120, seed=421) - .5))[..., None]
+    light, dark = cat_hair(n, 14, 90, 422)
+    save("Ribbing", mix(mix(rgb, np.ones_like(rgb), light * .8), np.full_like(rgb, .08), dark * .7), .14, h, 1.6)
+
+    # The print on his chest, washed too often. It covers one tile of the jersey, 25 cm, and has the same knit below it.
+    w, h = 1024, 1024
+    im = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(im)
+
+    def line(text, size, y, wide):
+        f = font(size)
+        box = d.textbbox((0, 0), text, font=f)
+        word = Image.new("L", (box[2] - box[0] + 8, box[3] - box[1] + 8), 0)
+        ImageDraw.Draw(word).text((4 - box[0], 4 - box[1]), text, font=f, fill=255)
+        word = word.resize((wide, word.height), Image.LANCZOS)
+        im.paste(255, ((w - wide) // 2, y), word)
+        return word.height
+    line("BOSS", 330, 215, 820)
+    line("OF NOBODY", 120, 545, 820)
+    d.rectangle((102, 505, 922, 517), fill=255)
+    paw = lambda x, y, r: [d.ellipse((x + dx * r - rx * r, y + dy * r - ry * r, x + dx * r + rx * r, y + dy * r + ry * r), fill=255)
+                           for dx, dy, rx, ry in ((0, .35, .62, .5), (-.85, -.25, .26, .36), (-.32, -.72, .27, .38), (.32, -.72, .27, .38), (.85, -.25, .26, .36))]
+    paw(512, 760, 62)
+    cloth = cv2.resize(fractal(1024, 30, 431, 5, .7), (w, h))
+    crack = np.clip((np.abs(cv2.resize(fractal(1024, 16, 432, 4, .6), (w, h)) - .5) - .006) / .012, 0, 1)
+    ink = np.asarray(im, np.float32) / 255 * np.where((cloth > .62) | (crack < .5), 0, 1)
+    ink = cv2.GaussianBlur(ink, (0, 0), 1.0)
+    tone = np.array((.86, .845, .80)) * (.86 + .3 * (cloth - .5) + .12 * knit(1024, 300, 401))[..., None]
+    # Unity's x points to his right, so on the shirt the text runs the other way. The chest starts at x = -.125 m, y = 1.14 m.
+    ink = np.roll(ink[:, ::-1], (-round(1.14 / .25 % 1 * 1024), 512), (0, 1))
+    tone = np.roll(tone, (3, 5), (0, 1))
+    save("OwnerPrint", mix(shirt, np.ones(3), np.zeros((h, w))) * (1 - ink[..., None]) + tone * ink[..., None], .16 + .16 * ink)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     jobs = (wood, fabric, plaster, quartz, tiles, cardboard, rug, prints, house_surfaces, house_prints, new_york_surfaces, new_york_prints,
-            herringbone, terrazzo, modern_rugs, renovation_prints, fire)
+            herringbone, terrazzo, modern_rugs, renovation_prints, fire, knitwear)
     for job in jobs:   # all of them, or only the ones named on the command line
         if len(sys.argv) < 2 or job.__name__ in sys.argv:
             job()

@@ -415,7 +415,7 @@ public class OwnerBrain : MonoBehaviour
 
     void Hold(float dt)
     {
-        Transform hand = rig != null ? rig.Find("FingersR") : null;
+        Transform hand = rig != null ? rig.Find("Index2R") : null;
         Vector3 grip = hand != null ? hand.position : transform.position + transform.forward * 0.5f + Vector3.up * 1.35f;
         Wriggle = Mathf.Max(0f, Wriggle - dt * 0.28f);
         if (GameInput.Jump()) Wriggle += 0.13f;

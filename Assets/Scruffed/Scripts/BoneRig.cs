@@ -37,9 +37,20 @@ public abstract class BoneRig : MonoBehaviour
     /// Positive pitch tips the front end down, positive yaw turns right, positive roll leans left.
     protected void Pose(string bone, float pitch, float yaw = 0f, float roll = 0f)
     {
+        Turn(bone, Quaternion.Euler(pitch, yaw, roll));
+    }
+
+    /// Turns a bone away from its resting pose. The turn is in character space, on top of whatever its parents do.
+    protected void Turn(string bone, Quaternion turn)
+    {
         Bone b;
-        if (!bones.TryGetValue(bone, out b)) return;
-        Quaternion turn = Quaternion.Euler(pitch, yaw, roll);
-        b.transform.localRotation = b.toParent * turn * Quaternion.Inverse(b.toParent) * b.rest;
+        if (bones.TryGetValue(bone, out b)) b.transform.localRotation = b.toParent * turn * Quaternion.Inverse(b.toParent) * b.rest;
+    }
+
+    /// Where a bone starts in the resting pose, in character space. Only valid in Awake, before anything has moved.
+    protected Vector3 RestPoint(string bone)
+    {
+        Transform t = Find(bone);
+        return t != null ? visual.InverseTransformPoint(t.position) : Vector3.zero;
     }
 }

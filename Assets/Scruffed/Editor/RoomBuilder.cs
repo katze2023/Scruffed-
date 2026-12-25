@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 /// Builds the apartment, the cat and the owner from the top menu: "Scruffed > Build House".
-/// The floor plan and furniture are in RoomBuilder.House.cs.
+/// The floor plan and furniture are in RoomBuilder.House.cs, the two characters in RoomBuilder.Characters.cs.
 public static partial class RoomBuilder
 {
     const string Root = "Assets/Scruffed";
@@ -117,10 +117,11 @@ public static partial class RoomBuilder
         string path = Root + "/Textures/" + name + ".png";
         TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
         TextureImporterType type = normalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
-        if (importer != null && (importer.textureType != type || importer.anisoLevel != 8))
+        if (importer != null && (importer.textureType != type || importer.anisoLevel != 8 || importer.maxTextureSize != 4096))
         {
             importer.textureType = type;
             importer.anisoLevel = 8;
+            importer.maxTextureSize = 4096;
             importer.SaveAndReimport();
         }
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -144,6 +145,42 @@ public static partial class RoomBuilder
         m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
         m.renderQueue = (int)RenderQueue.Transparent;
+    }
+
+    /// Cuts hairs, prints and the like out of a flat surface with the alpha of a texture.
+    static void MakeCutout(Material m, string texture, float cutoff)
+    {
+        Texture2D t = LoadTexture(texture, false);
+        TextureImporter importer = AssetImporter.GetAtPath(Root + "/Textures/" + texture + ".png") as TextureImporter;
+        if (importer != null && !importer.mipMapsPreserveCoverage)
+        {
+            importer.mipMapsPreserveCoverage = true;
+            importer.alphaTestReferenceValue = 0.5f;
+            importer.SaveAndReimport();
+        }
+        m.mainTexture = t;
+        SetFloat(m, "_AlphaClip", 1f);
+        SetFloat(m, "_AlphaToMask", 1f);
+        SetFloat(m, "_Cutoff", cutoff);
+        m.SetOverrideTag("RenderType", "TransparentCutout");
+        m.EnableKeyword("_ALPHATEST_ON");
+        m.renderQueue = (int)RenderQueue.AlphaTest;
+    }
+
+    /// Cloth and hair can be seen from behind as well.
+    static void MakeTwoSided(Material m)
+    {
+        SetFloat(m, "_Cull", (float)CullMode.Off);
+        m.doubleSidedGI = true;
+    }
+
+    /// For surfaces below something glossy, such as an iris behind its cornea. The highlight belongs to the layer on top.
+    static void MakeMatte(Material m)
+    {
+        SetFloat(m, "_SpecularHighlights", 0f);
+        SetFloat(m, "_EnvironmentReflections", 0f);
+        m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+        m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
     }
 
     static void MakeGlow(Material m, float strength)
@@ -354,135 +391,6 @@ public static partial class RoomBuilder
         l.range = range;
         l.shadows = shadows;
         return l;
-    }
-
-    // ---------- Cat ----------
-
-    const int FurLayers = 16;
-
-    /// The skin, plus one material per fur layer. Every layer uses the same hair map but cuts away more of it, so hairs taper to a point.
-    static void MixFur()
-    {
-        Texture2D coat = LoadTexture("CatFur", false);
-        TextureImporter importer = AssetImporter.GetAtPath(Root + "/Textures/CatFur.png") as TextureImporter;
-        if (importer != null && !importer.mipMapsPreserveCoverage)
-        {
-            importer.mipMapsPreserveCoverage = true;
-            importer.alphaTestReferenceValue = 0.5f;
-            importer.SaveAndReimport();
-        }
-
-        Material skin = Surface("CatSkin", "B8B4B0", 0.25f);
-        skin.mainTexture = coat;
-        for (int i = 1; i <= FurLayers; i++)
-        {
-            float t = i / (float)FurLayers;
-            Material fur = Surface("CatFur" + i.ToString("00"), "FFFFFF", 0.22f);
-            float shade = Mathf.Lerp(0.72f, 1f, t);   // darker towards the roots
-            fur.color = new Color(shade, shade, shade);
-            fur.mainTexture = coat;
-            SetFloat(fur, "_AlphaClip", 1f);
-            SetFloat(fur, "_AlphaToMask", 1f);
-            SetFloat(fur, "_Cutoff", 0.10f + 0.80f * Mathf.Pow(t, 0.9f));
-            fur.SetOverrideTag("RenderType", "TransparentCutout");
-            fur.EnableKeyword("_ALPHATEST_ON");
-            fur.renderQueue = (int)RenderQueue.AlphaTest;
-        }
-        Surface("CatEye", "FFFFFF", 0.96f).mainTexture = LoadTexture("CatEye", false);
-        Surface("CatWhisker", "F4F2EE", 0.4f);
-    }
-
-    static CatController BuildCat(Vector3 position)
-    {
-        MixFur();
-
-        GameObject cat = new GameObject("Cat");
-        cat.transform.position = position;
-        cat.layer = 2;   // Ignore Raycast, so the camera does not collide with the cat itself
-        CharacterController cc = cat.AddComponent<CharacterController>();
-        cc.radius = 0.15f;
-        cc.height = 0.36f;
-        cc.center = new Vector3(0f, 0.18f, 0f);
-        cc.skinWidth = 0.015f;
-        cc.stepOffset = 0.08f;
-        cc.minMoveDistance = 0f;
-        AudioSource source = cat.AddComponent<AudioSource>();
-        source.playOnAwake = false;
-        source.spatialBlend = 0.4f;
-        cat.AddComponent<CatVoice>();
-
-        Transform visual = new GameObject("Visual").transform;
-        visual.SetParent(cat.transform, false);
-        visual.localPosition = new Vector3(0f, -0.015f, 0.02f);
-        Transform model = Model("Cat", visual, Vector3.zero).transform;
-        foreach (SkinnedMeshRenderer r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
-        {
-            r.updateWhenOffscreen = true;
-            if (r.name == "CatFur" || r.name == "CatWhiskers") r.shadowCastingMode = ShadowCastingMode.Off;
-        }
-        CatRig rig = cat.AddComponent<CatRig>();
-        rig.visual = visual;
-        CatController controller = cat.AddComponent<CatController>();
-        controller.rig = rig;
-
-        GameObject cam = new GameObject("Main Camera");
-        cam.tag = "MainCamera";
-        Camera c = cam.AddComponent<Camera>();
-        c.nearClipPlane = 0.03f;
-        c.farClipPlane = 450f;
-        c.fieldOfView = 55f;
-        c.clearFlags = CameraClearFlags.Skybox;
-        cam.AddComponent<AudioListener>();
-        cam.transform.position = position + new Vector3(0f, 0.95f, -1.7f);
-        cam.transform.rotation = Quaternion.Euler(18f, 0f, 0f);
-        cam.AddComponent<CatCamera>().target = cat.transform;
-        controller.cameraTransform = cam.transform;
-        ApplyLook(cam);
-        return controller;
-    }
-
-    // ---------- Owner ----------
-
-    static OwnerBrain BuildOwner(Vector3 position, CatController cat)
-    {
-        Surface("OwnerSkin", "FFFFFF", 1f, "OwnerSkin");
-        Surface("OwnerEye", "FFFFFF", 0.93f).mainTexture = LoadTexture("OwnerEye", false);
-        Surface("OwnerHair", "3B2A20", 0.28f);
-        Surface("OwnerShirt", "8E959C", 1f, "Fabric", 0.35f);
-        Surface("OwnerTrousers", "3C4354", 1f, "Fabric", 0.4f);
-        Surface("OwnerSocks", "E4DFD2", 1f, "Fabric", 0.5f);
-        Surface("OwnerSlippers", "8A4A3C", 1f, "Fabric", 1f);
-
-        GameObject o = new GameObject("Owner");
-        o.transform.position = position;
-        o.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-        o.layer = 2;   // Ignore Raycast, so he does not block the camera or his own view
-        CharacterController cc = o.AddComponent<CharacterController>();
-        cc.radius = 0.22f;
-        cc.height = 1.76f;
-        cc.center = new Vector3(0f, 0.88f, 0f);
-        cc.skinWidth = 0.02f;
-        cc.stepOffset = 0.1f;
-        AudioSource feet = o.AddComponent<AudioSource>();
-        feet.playOnAwake = false;
-        feet.spatialBlend = 1f;
-        feet.minDistance = 0.8f;
-        feet.maxDistance = 9f;
-
-        Transform visual = new GameObject("Visual").transform;
-        visual.SetParent(o.transform, false);
-        Transform model = Model("Owner", visual, new Vector3(0f, -0.02f, 0f)).transform;
-        foreach (SkinnedMeshRenderer r in model.GetComponentsInChildren<SkinnedMeshRenderer>()) r.updateWhenOffscreen = true;
-        OwnerRig rig = o.AddComponent<OwnerRig>();
-        rig.visual = visual;
-        rig.carried = Model("PillBottle", o.transform, Vector3.zero);
-        rig.carried.name = "Suspicious Bottle";
-
-        OwnerBrain brain = o.AddComponent<OwnerBrain>();
-        brain.cat = cat;
-        brain.rig = rig;
-        brain.chores = PlaceChores();
-        return brain;
     }
 
     // ---------- Rules ----------

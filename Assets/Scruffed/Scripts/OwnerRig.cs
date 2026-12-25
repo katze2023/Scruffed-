@@ -6,6 +6,8 @@ public class OwnerRig : BoneRig
     [Tooltip("What he carries in his right hand during the medicine mission.")]
     public GameObject carried;
 
+    static readonly string[] Fingers = { "Index", "Middle", "Ring", "Pinky" };
+    readonly Vector3[] knuckles = new Vector3[2], thumbs = new Vector3[2];   // the axes his fingers and thumbs bend around
     float stride, move, run, grab, hold, busy, sit, lie, squat;
 
     /// How far he has settled into each pose, from 0 to 1, and the height of what he is on. Set before Animate.
@@ -21,7 +23,16 @@ public class OwnerRig : BoneRig
     {
         base.Awake();
         Transform hand = Find("HandR");
-        if (carried == null || hand == null) return;
+        if (hand == null) return;
+        for (int i = 0; i < 2; i++)
+        {
+            string side = i == 0 ? "R" : "L";
+            Vector3 across = (RestPoint("Pinky1" + side) - RestPoint("Index1" + side)).normalized;
+            knuckles[i] = across;
+            Vector3 thumb = RestPoint("Thumb3" + side) - RestPoint("Thumb2" + side);
+            thumbs[i] = Vector3.Cross(thumb, RestPoint("Pinky1" + side) - RestPoint("Thumb3" + side)).normalized;
+        }
+        if (carried == null) return;
         carried.transform.position = visual.TransformPoint(new Vector3(0.40f, 0.80f, 0.055f));
         carried.transform.SetParent(hand, true);
         carried.SetActive(false);
@@ -107,9 +118,19 @@ public class OwnerRig : BoneRig
             Pose("UpperArm" + side, upper, 0f, inward);
             Pose("LowerArm" + side, lower);
             Pose("Hand" + side, hold * (i == 0 ? 58f : 0f));
-            // Fingers close towards the palm, which faces inwards.
             float grip = Mathf.Max(crouch * 0.4f, i == 0 ? hold : 0f) * (1f - flail);
-            Pose("Fingers" + side, -10f * (1f - grip), 0f, (-14f - 72f * grip) * s);
+            Curl(i, Mathf.Lerp(8f, 62f, grip) - flail * 20f);
         }
+    }
+
+    /// Closes a hand. The angle is per joint, and negative angles stretch the fingers.
+    void Curl(int hand, float degrees)
+    {
+        string side = hand == 0 ? "R" : "L";
+        float s = hand == 0 ? 1f : -1f;
+        for (int f = 0; f < Fingers.Length; f++)
+            for (int joint = 1; joint <= 3; joint++)
+                Turn(Fingers[f] + joint + side, Quaternion.AngleAxis(s * degrees * (joint == 1 ? 0.8f : 1f) * (1f + 0.08f * f), knuckles[hand]));
+        for (int joint = 2; joint <= 3; joint++) Turn("Thumb" + joint + side, Quaternion.AngleAxis(degrees * 0.45f, thumbs[hand]));
     }
 }
