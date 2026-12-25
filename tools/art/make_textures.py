@@ -3,6 +3,7 @@
 Colour is in RGB and smoothness in alpha. Normal maps are OpenGL style (Y up), as Unity expects.
 Needs numpy, opencv-python and pillow.
 """
+import math
 from pathlib import Path
 
 import cv2
@@ -248,7 +249,106 @@ def prints():
     save("PrintWanted", np.asarray(im, np.float32) / 255 * paper[..., None], 0.3)
 
 
+def house_surfaces():
+    n = 1024
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+
+    def grid(size, gap, seed, tile, grout):
+        fx, fy = x % size, y % size
+        d = np.minimum(np.minimum(fx, size - 1 - fx), np.minimum(fy, size - 1 - fy))
+        body = np.clip((d - gap) / 4, 0, 1)
+        k = n // size
+        vary = np.random.default_rng(seed).uniform(-1, 1, (k, k))[(y // size).astype(int), (x // size).astype(int)]
+        rgb = mix(grout, tile, body) * (1 + .05 * vary[..., None] * body[..., None]) * (.96 + .08 * fractal(n, 7, seed)[..., None])
+        return rgb, body
+
+    rgb, body = grid(256, 2, 21, (.80, .85, .84), (.62, .63, .62))
+    save("BathTile", rgb, .25 + .62 * body, body * 2 + .5 * noise(n, 8, seed=22) * body, 1.2)
+    rgb, body = grid(128, 2, 23, (.30, .33, .35), (.52, .52, .50))
+    save("BathFloor", rgb, .2 + .5 * body, body * 1.6 + .3 * noise(n, 120, seed=24), 1.2)
+    # Interlocking foam mat: a wavy seam around each half-metre square
+    wave = 13 * np.sin(x / n * 2 * np.pi * 8), 13 * np.sin(y / n * 2 * np.pi * 8)
+    seam = np.minimum(np.abs((y + wave[0] + n / 2) % n - n / 2), np.abs((x + wave[1] + n / 2) % n - n / 2))
+    body = np.clip((seam - 2) / 4, 0, 1)
+    save("PlayMat", mix((.30, .36, .35), (.62, .70, .66), body) * (.92 + .16 * noise(n, 260, seed=25)[..., None]), .16, body * 2 + noise(n, 230, seed=26), 1.4)
+    r = RNG.random((512, 512))
+    cork = .5 * cv2.GaussianBlur(r.astype(np.float32), (0, 0), 1.6) + .5 * noise(512, 60, seed=27)
+    save("Cork", np.array((.66, .47, .30)) * (.55 + .9 * cork[..., None]), .1)
+    land = fractal(512, 3.2, 29, 6)
+    sea = np.clip((land - .53) * 60, 0, 1)
+    save("GlobeMap", mix((.16, .36, .52), (.66, .62, .38), sea) * (.9 + .2 * fractal(512, 30, 30)[..., None]), .7)
+
+
+def house_prints():
+    dark, eye = (34, 33, 36), (216, 168, 62)
+
+    def out(name, im, smooth=.35):
+        save(name, np.asarray(im, np.float32) / 255, smooth)
+
+    im = Image.new("RGB", (600, 800), (28, 74, 78))
+    d = ImageDraw.Draw(im)
+    for i in range(24):
+        a = i * math.pi / 12
+        d.polygon([(300, 470), (300 + 900 * math.cos(a), 470 + 900 * math.sin(a)), (300 + 900 * math.cos(a + .13), 470 + 900 * math.sin(a + .13))], (36, 92, 95))
+    cat_face(d, 300, 470, 170, dark, (236, 190, 72))
+    d.polygon([(215, 330), (215, 232), (258, 282), (300, 214), (342, 282), (385, 232), (385, 330)], (236, 190, 72))
+    d.text((300, 118), "I PAY NO RENT", (244, 236, 214), font(60), anchor="mm")
+    d.text((300, 726), "AND YET", (236, 190, 72), font(54), anchor="mm")
+    out("PrintBoss", im)
+
+    im = Image.new("RGB", (510, 660), (238, 234, 222))
+    d = ImageDraw.Draw(im)
+    d.rectangle([18, 18, 492, 642], outline=(150, 112, 40), width=6)
+    d.text((255, 78), "EMPLOYEE", (40, 40, 44), font(56), anchor="mm")
+    d.text((255, 134), "OF THE MONTH", (40, 40, 44), font(42), anchor="mm")
+    d.rectangle([105, 176, 405, 496], fill=(168, 196, 204))
+    cat_face(d, 255, 350, 104, dark, eye)
+    d.polygon([(255, 452), (214, 430), (214, 478)], (150, 40, 34)), d.polygon([(255, 452), (296, 430), (296, 478)], (150, 40, 34))
+    d.text((255, 546), "for 31 months in a row", (90, 90, 96), font(27), anchor="mm")
+    d.text((255, 596), "(there are no others)", (90, 90, 96), font(23), anchor="mm")
+    out("PrintEmployee", im)
+
+    im = Image.new("RGB", (512, 128), (186, 142, 94))
+    ImageDraw.Draw(im).text((256, 64), "CATSTLE", (52, 34, 22), font(94), anchor="mm")
+    out("PrintCatstle", im, .12)
+
+    im = Image.new("RGB", (1024, 576), (14, 70, 112))
+    a = np.asarray(im, np.float32) / 255 * np.linspace(1.5, .55, 576)[:, None, None]
+    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    for i in range(9):
+        gx = 60 + i * 118
+        for k in range(12):
+            d.ellipse([gx + 14 * math.sin(k * .7 + i) - 9, 576 - k * (12 + i % 4 * 5), gx + 14 * math.sin(k * .7 + i) + 9, 600 - k * (12 + i % 4 * 5)], (22, 104, 66))
+    for fx, fy, s, c, way in ((300, 220, 74, (240, 132, 40), 1), (660, 330, 96, (232, 196, 58), -1), (800, 150, 52, (222, 78, 78), 1), (170, 400, 46, (120, 206, 220), -1)):
+        d.ellipse([fx - s, fy - .55 * s, fx + s, fy + .55 * s], c)
+        d.polygon([(fx - way * .8 * s, fy), (fx - way * 1.6 * s, fy - .5 * s), (fx - way * 1.6 * s, fy + .5 * s)], c)
+        ex = fx + way * .6 * s
+        d.ellipse([ex - .13 * s, fy - .24 * s, ex + .13 * s, fy + .02 * s], (250, 250, 250)), d.ellipse([ex - .06 * s, fy - .18 * s, ex + .06 * s, fy - .05 * s], (10, 10, 14))
+    d.rectangle([0, 500, 1024, 576], fill=(20, 22, 28))
+    d.text((28, 538), "FISH TV", (240, 200, 70), font(38), anchor="lm")
+    d.text((250, 538), "Tonight: more fish", (236, 236, 236), font(30), anchor="lm")
+    out("TvScreen", im, .8)
+
+    im = Image.new("RGB", (1024, 580), (246, 247, 248))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 1024, 44], fill=(32, 98, 70))
+    d.text((18, 22), "household_budget_FINAL_v7", (255, 255, 255), font(22), anchor="lm")
+    rows = (("Item", "Planned", "Actual"), ("Rent", "900", "900"), ("Food", "250", "240"), ("Cat food", "40", "385"), ("Vases", "0", "610"), ("Curtains", "0", "275"), ("More curtains", "0", "275"), ("Therapy", "0", "TBD"))
+    for r, row in enumerate(rows):
+        yy = 74 + r * 60
+        d.line([(0, yy + 30), (690, yy + 30)], (206, 210, 214), 2)
+        for c, t in enumerate(row):
+            bad = r > 2 and c == 2
+            d.text((24 + c * 260, yy), t, (196, 44, 36) if bad else (44, 48, 54), font(27), anchor="lm")
+    d.rectangle([716, 74, 1000, 330], fill=(255, 255, 255), outline=(206, 210, 214), width=2)
+    for i, h in enumerate((30, 48, 76, 118, 176)):
+        d.rectangle([744 + i * 50, 306 - h, 778 + i * 50, 306], fill=(196, 44, 36))
+    d.text((858, 98), "Cat-related costs", (44, 48, 54), font(20), anchor="mm")
+    out("WorkScreen", im, .8)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for job in (wood, floor, fabric, plaster, quartz, tiles, cardboard, rug, prints):
+    for job in (wood, floor, fabric, plaster, quartz, tiles, cardboard, rug, prints, house_surfaces, house_prints):
         job()

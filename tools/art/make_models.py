@@ -1,4 +1,4 @@
-"""Models the room, furniture and props with Blender and exports them to Assets/Scruffed/Models.
+"""Models the first furniture and props with Blender and exports them to Assets/Scruffed/Models.
 
 Run with the bpy package (pip install bpy numpy): python tools/art/make_models.py
 All coordinates below are Unity's: x right, y up, z forward, in metres. Every model stands on y = 0.
@@ -185,74 +185,7 @@ def rot(x=0, y=0, z=0, at=(0, 0, 0)):
     return Matrix.Translation(at) @ m
 
 
-# ---------- Room ----------
-
-def room():
-    m, panes = Model("Room"), Model("WindowPanes")   # the glass is separate so that it does not block sunlight
-    m.box((0, -0.05, 0), (9.2, 0.1, 7.2), "FloorOak", 0)
-    m.box((0, 2.85, 0), (9.4, 0.1, 7.4), "Ceiling", 0)
-
-    def wall(center, size):
-        m.box(center, size, "Wall", 0)
-
-    # Back wall with a window between the bookshelf and the kitchen: x -1.55..0.05, y 0.95..2.25
-    wall((-3.025, 1.4, 3.6), (2.95, 2.8, 0.2))
-    wall((2.275, 1.4, 3.6), (4.45, 2.8, 0.2))
-    wall((-0.75, 0.475, 3.6), (1.6, 0.95, 0.2))
-    wall((-0.75, 2.525, 3.6), (1.6, 0.55, 0.2))
-    # Right wall with a balcony door: z -1.3..1.1, y 0..2.3
-    wall((4.6, 1.4, -2.4), (0.2, 2.8, 2.2))
-    wall((4.6, 1.4, 2.3), (0.2, 2.8, 2.4))
-    wall((4.6, 2.55, -0.1), (0.2, 0.5, 2.4))
-    wall((-4.6, 1.4, 0), (0.2, 2.8, 7.0))
-    wall((0, 1.4, -3.6), (9.0, 2.8, 0.2))
-
-    def frame(at, w, h, turn, count):
-        """A white wooden frame with glass, centred on the bottom of the opening."""
-        t = rot(y=turn, at=at)
-        for x in (-w / 2 + 0.035, w / 2 - 0.035):
-            m.box((x, h / 2, 0), (0.07, h, 0.09), "WhitePaint", 0.006, matrix=t)
-        for y in (0.035, h - 0.035):
-            m.box((0, y, 0), (w - 0.14, 0.07, 0.09), "WhitePaint", 0.006, matrix=t)
-        inner = (w - 0.14) / count
-        for i in range(count):
-            x = -w / 2 + 0.07 + inner * (i + 0.5)
-            for sx in (-1, 1):
-                m.box((x + sx * (inner / 2 - 0.03), h / 2, 0.01), (0.06, h - 0.14, 0.06), "WhitePaint", 0.006, matrix=t)
-            for y in (0.1, h - 0.1):
-                m.box((x, y, 0.01), (inner - 0.12, 0.06, 0.06), "WhitePaint", 0.006, matrix=t)
-            panes.box((x, h / 2, 0.01), (inner - 0.12, h - 0.26, 0.012), "WindowGlass", 0, matrix=t)
-        m.box((0.035, h * 0.47, -0.05), (0.022, 0.12, 0.02), "Steel", 0.005, matrix=t)
-
-    frame((-0.75, 0.95, 3.58), 1.6, 1.3, 0, 2)
-    frame((4.58, 0, -0.1), 2.4, 2.3, 90, 2)
-    m.box((-0.75, 0.935, 3.44), (1.76, 0.03, 0.2), "WhitePaint", 0.008)
-
-    # Skirting boards and ceiling trim, skipping the balcony door
-    for y, s, d in ((0.055, 0.11, 0.018), (2.765, 0.07, 0.05)):
-        m.box((0, y, 3.5 - d / 2), (9, s, d), "WhitePaint", 0.005)
-        m.box((0, y, -3.5 + d / 2), (9, s, d), "WhitePaint", 0.005)
-        m.box((-4.5 + d / 2, y, 0), (d, s, 7), "WhitePaint", 0.005)
-        for z0, z1 in ((-3.5, -1.3), (1.1, 3.5)) if y < 1 else ((-3.5, 3.5),):
-            m.box((4.5 - d / 2, y, (z0 + z1) / 2), (d, s, z1 - z0), "WhitePaint", 0.005)
-
-    # Front door on the wall behind the starting camera
-    m.box((-1.6, 1.03, -3.485), (0.9, 2.06, 0.04), "WhitePaint", 0.004)
-    for y, h in ((0.52, 0.72), (1.48, 0.9)):
-        m.box((-1.6, y, -3.462), (0.62, h, 0.02), "WhitePaint", 0.009, 3)
-    for x in (-2.1, -1.1):
-        m.box((x, 1.06, -3.48), (0.1, 2.12, 0.05), "WhitePaint", 0.006)
-    m.box((-1.6, 2.13, -3.48), (1.1, 0.1, 0.05), "WhitePaint", 0.006)
-    m.tube([(-1.98, 1.02, -3.465), (-1.98, 1.02, -3.41), (-1.96, 1.02, -3.4), (-1.86, 1.02, -3.4)], 0.009, "Steel")
-
-    # Splashback tiles and power sockets
-    m.box((2.4, 1.24, 3.494), (3.7, 0.68, 0.014), "Tiles", 0.002)
-    for x in (0.95, 3.85):
-        m.box((x, 1.12, 3.484), (0.08, 0.08, 0.012), "WhitePlastic", 0.004)
-    m.box((-4.495, 0.3, -1.6), (0.012, 0.08, 0.08), "WhitePlastic", 0.004)
-    m.export()
-    panes.export()
-
+# ---------- Fabrics ----------
 
 def curtain():
     """One drawn curtain, 0.5 m wide and 2.4 m tall, hanging in folds."""
@@ -626,5 +559,5 @@ def leaf(m, length, width, base, lean):
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for job in (room, curtain, rail, rug, sofa, dining_table, chair, coffee_table, kitchen, wall_shelf, bookshelf, wall_art, lamp, props):
+    for job in (curtain, rail, rug, sofa, dining_table, chair, coffee_table, kitchen, wall_shelf, bookshelf, wall_art, lamp, props):
         job()
