@@ -4,6 +4,7 @@ Colour is in RGB and smoothness in alpha. Normal maps are OpenGL style (Y up), a
 Needs numpy, opencv-python and pillow.
 """
 import math
+import sys
 from pathlib import Path
 
 import cv2
@@ -59,10 +60,10 @@ def save(name, rgb, smooth, height=None, strength=1.0):
     print(name)
 
 
-def grain(n, seed):
-    """Wood grain running along X: (tone, pores)."""
+def grain(n, seed, swirl=1.0):
+    """Wood grain running along X: (tone, pores). Less swirl gives quarter-sawn timber."""
     y, x = np.mgrid[0:n, 0:n].astype(np.float32)
-    warp = (noise(n, 1.4, 3, seed) - 0.5) * n * 0.10 + (noise(n, 4, 11, seed + 1) - 0.5) * n * 0.012
+    warp = ((noise(n, 1.4, 3, seed) - 0.5) * n * 0.10 + (noise(n, 4, 11, seed + 1) - 0.5) * n * 0.012) * swirl
     bands = sample(noise(n, 1.2, 46, seed + 2), x, y + warp)
     fine = sample(noise(n, 5, 300, seed + 3), x, y + warp * 0.8)
     pores = sample(noise(n, 26, 420, seed + 4), x, y + warp * 0.6)
@@ -72,40 +73,10 @@ def grain(n, seed):
 
 def wood():
     n = 1024
-    tone, pores = grain(n, 5)
+    tone, pores = grain(n, 5, 0.3)
     t = np.clip((tone - 0.25) * 2, 0, 1)
-    rgb = mix((0.76, 0.65, 0.55), (0.98, 0.90, 0.80), t) * (1 - 0.35 * pores[..., None])
+    rgb = mix((0.82, 0.73, 0.64), (0.97, 0.90, 0.81), t) * (1 - 0.24 * pores[..., None])
     save("Wood", rgb, 0.75 - 0.35 * pores - 0.12 * t, tone * 0.5 - pores * 0.9, 1.6)
-
-
-def floor():
-    n, rows = 2048, 15
-    base = [grain(1024, 40 + i * 9) for i in range(3)]
-    tone, pores, gap = (np.zeros((n, n), np.float32) for _ in range(3))
-    shade = np.zeros((n, n, 3), np.float32)
-    edges = np.linspace(0, n, rows + 1).astype(int)
-    for r in range(rows):
-        y0, y1 = edges[r], edges[r + 1]
-        cuts = np.sort((RNG.uniform(0, n) + np.array([0, 0.36, 0.7]) * n + RNG.uniform(-90, 90, 3)) % n).astype(int)
-        for i in range(3):
-            a, b = cuts[i], cuts[(i + 1) % 3]
-            xs = np.arange(a, b if b > a else b + n)
-            t, p = base[RNG.integers(3)]
-            ox, oy = RNG.integers(1024, size=2)
-            yy = np.arange(y1 - y0)
-            pick = np.ix_((oy + yy) % 1024, (ox + xs - a) % 1024)
-            where = np.ix_(np.arange(y0, y1), xs % n)
-            tone[where], pores[where] = t[pick], p[pick]
-            tint = 1 + RNG.uniform(-0.16, 0.10)
-            shade[where] = np.array([tint, tint * RNG.uniform(0.975, 1.01), tint * RNG.uniform(0.93, 1.02)])
-            gap[y0:y1, a % n], gap[y0:y1, (a + 1) % n] = 1, 1
-        gap[y0:y0 + 2] = 1
-    soft = cv2.GaussianBlur(gap, (0, 0), 1.6)
-    soft /= soft.max()
-    t = np.clip((tone - 0.22) * 1.9, 0, 1)
-    rgb = mix((0.47, 0.325, 0.205), (0.67, 0.50, 0.34), t) * shade * (1 - 0.2 * pores[..., None]) * (1 - 0.75 * soft[..., None])
-    wear = fractal(n, 4, 91)
-    save("FloorOak", rgb, 0.60 - 0.22 * pores + 0.25 * (wear - 0.5) - 0.4 * soft, tone * 0.2 - pores * 0.35 - soft * 2.0, 1.5)
 
 
 def fabric():
@@ -123,7 +94,7 @@ def fabric():
 def plaster():
     n = 1024
     h = fractal(n, 40, 61, 4, 0.6)
-    tone = 0.955 + 0.05 * (fractal(n, 3, 77) - 0.5) + 0.03 * (h - 0.5)
+    tone = 0.965 + 0.022 * (fractal(n, 3, 77) - 0.5) + 0.014 * (h - 0.5)
     save("Plaster", np.repeat(tone[..., None], 3, 2), 0.28, h, 2.4)
 
 
@@ -345,13 +316,13 @@ def new_york_surfaces():
     wx, wy = (noise(n, 26, seed=101) - .5) * 9, (noise(n, 26, seed=102) - .5) * 9
     fx, fy = (x + shift + wx) % (n / 4), (y + wy) % (n / 12)
     d = np.minimum(np.minimum(fx, n / 4 - fx), np.minimum(fy, n / 12 - fy)) + (noise(n, 90, seed=103) - .5) * 7
-    body = np.clip((d - 5) / 5, 0, 1)
+    body = np.clip((d - 4) / 5, 0, 1)
     lut = np.random.default_rng(104).random((12, 4, 2))
     col = (np.floor((x + shift + wx) / (n / 4)) % 4).astype(int)
     k = lut[course.astype(int) % 12, col]
-    brick = mix((.50, .21, .145), (.63, .315, .215), k[..., 0]) * (.72 + .45 * k[..., 1:2]) * (.78 + .44 * fractal(n, 24, 105)[..., None])
+    brick = mix((.44, .245, .185), (.60, .375, .285), k[..., 0]) * (.78 + .34 * k[..., 1:2]) * (.78 + .44 * fractal(n, 24, 105)[..., None])
     soot = np.clip(fractal(n, 5, 106) * 2.4 - 1.25, 0, 1)[..., None]
-    rgb = mix((.66, .62, .56), (0, 0, 0), np.zeros_like(body)) * (1 - body[..., None]) * (.85 + .3 * noise(n, 120, seed=107)[..., None]) + brick * body[..., None]
+    rgb = mix((.61, .58, .53), (0, 0, 0), np.zeros_like(body)) * (1 - body[..., None]) * (.85 + .3 * noise(n, 120, seed=107)[..., None]) + brick * body[..., None]
     save("Brick", rgb * (1 - .28 * soot), .12 + .1 * body, body * 2.6 + fractal(n, 40, 108) * 1.3, 1.5)
 
     # Facades across the street: three windows by three floors in 9 m
@@ -491,7 +462,135 @@ def new_york_prints():
     out("FishFabric", im, .4)
 
 
+# ---------- The renovation ----------
+
+def herringbone():
+    """White oak planks of 9 x 45 cm. One copy shows three zigzags and measures 1.909 m."""
+    n, w, k = 2048, .09, 5
+    long, root = k * w, math.sqrt(2)
+    size = 3 * root * long
+    v, u = (np.mgrid[0:n, 0:n] + .5) * (size / n)
+    p, q = (u + v) / root, (v - u) / root
+    i, j = np.floor(p / w), np.floor(q / w)
+    m = np.mod(i - j, 2 * k)
+    flat = m < k
+    row = j - (2 * k - m - 1)                      # first cell of the plank that runs the other way
+    along = np.where(flat, p - (i - m) * w, q - row * w)
+    across = np.where(flat, q - j * w, p - i * w)
+    cp, cq = np.where(flat, (i - m) * w + long / 2, (i + .5) * w), np.where(flat, (j + .5) * w, row * w + long / 2)
+    key = np.round((cp - cq) / root / size * 1000) % 1000 * 1000 + np.round((cp + cq) / root / size * 1000) % 1000
+    planks, plank = np.unique(key.astype(np.int64), return_inverse=True)
+    plank = plank.reshape(n, n)
+    r = np.random.default_rng(3)
+    base = [grain(1024, 240 + i * 9) for i in range(3)]
+    pick, ox, oy = r.integers(3, size=len(planks))[plank], r.uniform(0, 1024, len(planks))[plank], r.uniform(0, 1024, len(planks))[plank]
+    x, y = ox + along * 900, oy + across * 900
+    tone, pores = (np.choose(pick, [sample(b[c], x, y) for b in base]) for c in range(2))
+    tint = r.normal(1, .055, len(planks))[plank]
+    warm = r.normal(0, .012, len(planks))[plank]
+    shade = np.dstack([tint + warm, tint, tint - warm * 1.6])
+    edge = np.minimum(np.minimum(across, w - across), np.minimum(along, long - along))
+    gap = np.exp(-(edge / .0013) ** 2)
+    t = np.clip((tone - .2) * 1.6, 0, 1)
+    rgb = mix((.60, .465, .33), (.735, .60, .45), t) * shade * (1 - .13 * pores[..., None]) * (1 - .62 * gap[..., None])
+    wear = fractal(n, 4, 291)
+    save("Herringbone", rgb, .46 - .16 * pores + .16 * (wear - .5) - .3 * gap, tone * .12 - pores * .25 - gap * 2.0, 1.2)
+
+
+def terrazzo():
+    """Large tiles, 60 cm square, with chips of marble. One copy is two tiles wide."""
+    n = 1024
+    r = np.random.default_rng(8)
+    im = Image.new("RGB", (n, n), (221, 218, 211))
+    d = ImageDraw.Draw(im)
+    chips = ((168, 164, 156), (120, 118, 114), (198, 172, 138), (240, 238, 233), (84, 88, 92), (188, 186, 180), (152, 118, 92))
+    for size, count in ((2.2, 5200), (4.5, 1500), (8.5, 330)):
+        for _ in range(count):
+            cx, cy, a0 = r.uniform(0, n), r.uniform(0, n), r.uniform(0, 6.28)
+            shape = [(size * r.uniform(.6, 1.15) * math.cos(a0 + a), size * r.uniform(.6, 1.15) * math.sin(a0 + a)) for a in np.linspace(0, 6.28, r.integers(5, 8))[:-1]]
+            color = chips[r.choice(len(chips), p=(.24, .16, .13, .2, .08, .13, .06))]
+            for ex in (-n, 0, n):
+                for ey in (-n, 0, n):
+                    if -20 < cx + ex < n + 20 and -20 < cy + ey < n + 20:
+                        d.polygon([(cx + ex + a, cy + ey + b) for a, b in shape], fill=color)
+    rgb = cv2.GaussianBlur(np.asarray(im, np.float32) / 255, (0, 0), .7)
+    y, x = np.mgrid[0:n, 0:n]
+    joint = np.minimum(np.minimum(x % 512, 511 - x % 512), np.minimum(y % 512, 511 - y % 512)) < 1.5
+    joint = cv2.GaussianBlur(joint.astype(np.float32), (0, 0), .8)
+    save("Terrazzo", rgb * (1 - .42 * joint[..., None]), .66 - .5 * joint + .08 * (fractal(n, 5, 301) - .5), -joint * 1.6, 1.0)
+
+
+def modern_rugs():
+    def wool(seed, w, h):
+        pile = noise(1024, 230, 260, seed)[:h, :w]
+        return pile, (.80 + .36 * pile[..., None]) * (.94 + .12 * fractal(1024, 6, seed + 1)[:h, :w, None])
+
+    # Cream wool with a loose charcoal lattice, the kind that sheds for the first five years
+    w, h = 1024, 732
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    x += (noise(1024, 5, seed=311)[:h, :w] - .5) * 34 + (noise(1024, 70, seed=313)[:h, :w] - .5) * 7
+    y += (noise(1024, 5, seed=312)[:h, :w] - .5) * 34 + (noise(1024, 70, seed=314)[:h, :w] - .5) * 7
+    line = np.zeros((h, w), np.float32)
+    for s in (1, -1):
+        d = np.abs((x * .92 + s * y * 1.25) % 236 - 118)
+        line = np.maximum(line, np.clip((5.2 - d) / 2, 0, 1))
+    line *= .55 + .45 * np.clip(noise(1024, 30, seed=315)[:h, :w] * 3 - .6, 0, 1)
+    pile, light = wool(316, w, h)
+    save("RugBerber", mix((.86, .83, .77), (.20, .19, .19), line) * light, .05, pile + line * .15, 2.6)
+
+    # Worn bands of colour, brushed sideways
+    pile, light = wool(321, w, h)
+    a, b, e = (fractal(1024, f, seed, 5, fy=g)[:h, :w] for f, g, seed in ((1.6, 4.5, 322), (1.3, 3.5, 323), (6, 60, 324)))
+    img = np.empty((h, w, 3), np.float32)
+    img[:] = (.74, .72, .68)
+    for field, low, color, full in ((a, .50, (.47, .54, .57), .8), (b, .56, (.83, .80, .74), .9), (1 - a, .565, (.62, .52, .40), .55), (.5 * a + .5 * b, .575, (.24, .29, .34), .8)):
+        k = np.clip((field + .22 * (e - .5) - low) * 14, 0, 1) * full * (.75 + .5 * (e - .25))
+        img = mix(img, np.broadcast_to(color, img.shape), np.clip(k, 0, 1))
+    save("RugAbstract", img * light, .05, pile, 2.4)
+
+    # Flat woven runner, charcoal with cream stripes
+    w, h = 1024, 256
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    band = np.minimum(x, w - x)
+    img = np.empty((h, w, 3), np.float32)
+    img[:] = (.23, .25, .28)
+    side = np.minimum(y, h - y)
+    for lo, hi, c in ((18, 24, (.80, .76, .68)), (30, 33, (.70, .48, .26))):
+        img[(side > lo) & (side < hi)] = c
+    for start in (40, 58, 76, 130, 148):
+        img[(band > start) & (band < start + 8)] = (.80, .76, .68)
+    img[(band > 100) & (band < 118)] = (.70, .48, .26)
+    weave = np.sin(x * 1.05) * .5 + np.sin(y * 1.57) * .5
+    save("RugRunner", cv2.GaussianBlur(img, (0, 0), .8) * (.93 + .05 * weave[..., None] + .12 * (noise(1024, 200, seed=331)[:h, :w, None] - .5)), .06, weave * .5, 1.5)
+
+
+def renovation_prints():
+    im = Image.new("RGB", (640, 160), (24, 25, 27))
+    d = ImageDraw.Draw(im)
+    d.text((168, 58), "RESTROOM", (238, 234, 224), font(58), anchor="lm")
+    d.text((170, 118), "KNOCK FIRST. WE WILL NOT ANSWER.", (216, 168, 62), font(21), anchor="lm")
+    cat_face(d, 84, 86, 44, (238, 234, 224), (24, 25, 27))
+    save("PrintRestroom", np.asarray(im, np.float32) / 255, .4)
+
+
+def fire():
+    """Flames for the electric fireplace. They glow, so black stays black."""
+    w, h = 512, 256
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    up = 1 - y / h
+    turn = (noise(1024, 9, 4, 341)[:h, :w] - .5) * 90 * up
+    n1 = sample(noise(512, 11, 3, 342), x + turn, y * 1.2 + 30)
+    n2 = sample(noise(512, 26, 6, 343), x + turn * 1.3, y * 1.2)
+    side = np.clip(np.minimum(x, w - x) / 70, 0, 1)
+    heat = np.clip((.62 * n1 + .5 * n2) * 1.75 * side - up * 1.18 + .12, 0, 1)
+    rgb = np.dstack([np.clip(heat * 3.0, 0, 1), np.clip(heat * 1.9 - .22, 0, 1), np.clip(heat * 1.5 - .85, 0, 1)])
+    save("Flames", rgb, .2)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for job in (wood, floor, fabric, plaster, quartz, tiles, cardboard, rug, prints, house_surfaces, house_prints, new_york_surfaces, new_york_prints):
-        job()
+    jobs = (wood, fabric, plaster, quartz, tiles, cardboard, rug, prints, house_surfaces, house_prints, new_york_surfaces, new_york_prints,
+            herringbone, terrazzo, modern_rugs, renovation_prints, fire)
+    for job in jobs:   # all of them, or only the ones named on the command line
+        if len(sys.argv) < 2 or job.__name__ in sys.argv:
+            job()
