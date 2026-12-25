@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2] / "Assets/Scruffed"
 OUT = Path(__file__).resolve().parent / "out"
 PLAIN = {"OwnerHair": (.17, .11, .08), "OwnerShirt": (.55, .57, .59), "OwnerPrint": (.60, .62, .64), "OwnerCollar": (.45, .47, .49), "OwnerTrousers": (.14, .17, .25), "OwnerSocks": (.80, .55, .16),
          "CatEye": (.55, .62, .16), "OwnerEye": (.85, .85, .82), "CatTongue": (.85, .5, .5), "CatTooth": (.95, .92, .85), "CatClaw": (.9, .86, .8)}
-for who, wanted in (("Cat", ("CatBody", "CatEyes", "CatTongue", "CatTeeth", "CatClaws")), ("Owner", ("OwnerSkin", "OwnerHair", "OwnerShirt", "OwnerTrousers", "OwnerSocks", "OwnerEyes"))):
+for who, wanted in (("Cat", ("CatBody", "CatEyes", "CatTongue", "CatTeeth", "CatClaws")), ("Owner", ("OwnerSkin", "OwnerShirt", "OwnerTrousers", "OwnerSocks", "OwnerEyes"))):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=str(ROOT / f"Models/{who}.fbx"))
     names = [l.split("|")[0] for l in open(OUT / ("skeleton.txt" if who == "Cat" else "skeleton_owner.txt"))]
@@ -17,6 +17,15 @@ for who, wanted in (("Cat", ("CatBody", "CatEyes", "CatTongue", "CatTeeth", "Cat
     for o in bpy.data.objects:
         if o.type != "MESH" or o.name not in wanted:
             continue
+        if who == "Owner" and o.name != "OwnerEyes":   # a sketch does not need every wrinkle
+            if o.data.shape_keys:
+                o.shape_key_clear()
+            for mod in list(o.modifiers):
+                o.modifiers.remove(mod)
+            d = o.modifiers.new("d", "DECIMATE")
+            d.ratio = .16
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.modifier_apply(modifier="d")
         m = o.data
         m.transform(o.matrix_world)
         v = np.array([p.co for p in m.vertices])

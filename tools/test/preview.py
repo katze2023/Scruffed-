@@ -56,9 +56,13 @@ def build(m):
     if n=='Ceiling' and os.environ.get('NO_CEILING'): last=N('ShaderNodeBsdfTransparent').outputs[0]   # for floor plans
     K(last,out.inputs[0])
 STUDIO=os.environ.get('STUDIO'); face=lambda t:{k.split('=')[0]:float(k.split('=')[1]) for k in t.split(';') if k}
-faces={l.split('|')[0]:face(l.rstrip('\n').split('|')[1]) for l in open(OUT/'faces.txt')} if (OUT/'faces.txt').exists() else {}; faces['rest']=face(os.environ.get('FACE',''))
+faces={l.split('|')[0]:face(l.rstrip('\n').split('|')[1]) for l in open(OUT/'faces.txt')} if (OUT/'faces.txt').exists() else {}
+for l in open(OUT/'motion_faces.txt') if (OUT/'motion_faces.txt').exists() else []: faces.setdefault(l.split('|')[0],face(l.rstrip('\n').split('|')[1]))
+faces['rest']=face(os.environ.get('FACE',''))
 REST={'Cat':(0,0,0),'Owner':(-1,0,0)}
-cache={}; poses={l.split('|')[0]:l.rstrip('\n').split('|')[1:] for l in open(OUT/'poses.txt')}; SK={'Cat':[l.split('|') for l in open(OUT/'skeleton.txt')],'Owner':[l.split('|') for l in open(OUT/'skeleton_owner.txt')]}; bottle=[]
+cache={}; poses={l.split('|')[0]:l.rstrip('\n').split('|')[1:] for l in open(OUT/'poses.txt')}
+for l in open(OUT/'motion.txt') if (OUT/'motion.txt').exists() else []: poses.setdefault(l.split('|',1)[0],l.rstrip('\n').split('|')[1:])   # frames recorded by Clips.cs
+SK={'Cat':[l.split('|') for l in open(OUT/'skeleton.txt')],'Owner':[l.split('|') for l in open(OUT/'skeleton_owner.txt')]}; bottle=[]
 cat=[]; catM=None
 for l in L:
     if l[0]!='model': continue

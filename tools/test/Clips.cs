@@ -35,5 +35,22 @@ static class Clips{
    scene("meow",1.4f,3,living,(t,i)=>{ if(i==10)Tap("qKey"); },false);
    scene("hiss",1.8f,3,living,(t,i)=>{ if(i==0){ owner.transform.position=cat.transform.position+new Vector3(.3f,0,1.6f); owner.transform.rotation=Quaternion.Euler(0,180,0); owner.HearCrash(cat.transform.position,60);} if(i==14)Tap("qKey"); },true);
    scene("held",2.4f,3,living,(t,i)=>{ if(i==0){ owner.transform.position=new Vector3(3.6f,.03f,-2.1f); typeof(OwnerBrain).GetMethod("Go",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(owner,new object[]{OwnerBrain.State.Holding}); cat.PickUp(); } if(t>1.2f&&i%7==0)Tap("spaceKey"); },true);
+   // The owner on his own: he walks where he is told and does what he is told
+   var go=typeof(OwnerBrain).GetMethod("Go",BindingFlags.NonPublic|BindingFlags.Instance); Action<string,float,int,Vector3,Func<float,int,Vector3>,Action<float,OwnerRig.Motion[]>> man2=(name,seconds,every,at,move,act)=>{ if(!all&&!want.Contains(name))return;
+    man.transform.position=new Vector3(at.x,.015f,at.y); man.transform.rotation=Quaternion.Euler(0,at.z,0); cat.transform.position=new Vector3(at.x+.15f,.015f,at.y+.75f); var speed=0f; int n=0; var v=Vector3.zero;
+    for(int i=-60;i<seconds*60;i++){ Time.time+=dt; Time.deltaTime=dt; float t=Mathf.Max(0,i*dt); var want2=move(t,i); var to=Quaternion.Euler(0,want2.z,0); if(i==-60)man.transform.rotation=to; man.transform.rotation=Quaternion.Slerp(man.transform.rotation,to,1-Mathf.Exp(-7*dt)); speed=Mathf.MoveTowards(speed,i<0?0:want2.x,(want2.x>speed?5f:9f)*dt); v=Vector3.MoveTowards(v,man.transform.forward*speed,(speed>2?11f:45f)*dt); man.transform.position=man.transform.position+v*dt;
+     var m=new[]{new OwnerRig.Motion{velocity=v,fall=-1,slide=speed>2?Mathf.Clamp01(((v-man.transform.forward*speed).magnitude-.7f)/1.6f):0,cat=cat.transform.position+Vector3.up*.15f}}; act(t,m); P.Call(man.voice,"Update"); man.Animate(dt,m[0]); if(i>=0&&i%every==0){ o.WriteLine(Frame(name+"_"+(n++).ToString("000"),man.carried.transform)); fo.WriteLine(name+"_"+(n-1).ToString("000")+"|"+P.Faces()); } }
+    steps.Add(name+" "+n); };
+   foreach(var g in GameObject.all) foreach(var c in g.comps.OfType<OwnerVoice>()) P.Call(c,"Awake");
+   Vector3 floor=new Vector3(3.3f,-3f,0); Func<float,float,Func<float,int,Vector3>> keep=(sp,a)=>(t,i)=>new Vector3(sp,0,a); Action<float,OwnerRig.Motion[]> nothing=(t,m)=>{};
+   man2("man_walk",2.4f,3,floor,keep(1.15f,0),nothing); man2("man_stroll",1.6f,3,floor,(t,i)=>new Vector3(t<.8f?1.15f:0,0,0),nothing);
+   man2("man_run",2f,2,floor,keep(3.5f,0),(t,m)=>{m[0].mood=OwnerRig.Mood.Angry;m[0].temper=.8f;}); man2("man_corner",1.6f,2,floor,(t,i)=>new Vector3(3.3f,0,t<.8f?0:90),(t,m)=>{m[0].mood=OwnerRig.Mood.Angry;m[0].temper=.6f;});
+   man2("man_grab",1.2f,2,floor,keep(0,0),(t,m)=>{ m[0].grab=t>.1f&&t<.7f?1:0; m[0].look=m[0].cat; m[0].mood=OwnerRig.Mood.Angry; m[0].temper=.5f; });
+   man2("man_fall",2.4f,4,floor,(t,i)=>new Vector3(t<.3f?2.8f:0,0,0),(t,m)=>{ if(t>.3f){m[0].fall=(t-.3f)/2.1f;m[0].mood=OwnerRig.Mood.Hurt;} });
+   man2("man_slip",2.6f,4,floor,(t,i)=>new Vector3(t<.3f?2.8f:0,0,0),(t,m)=>{ if(t>.3f){m[0].fall=(t-.3f)/2.3f;m[0].backwards=true;m[0].mood=OwnerRig.Mood.Hurt;} });
+   man2("man_hold",1.2f,6,floor,keep(0,0),(t,m)=>{ m[0].holding=true; m[0].mood=OwnerRig.Mood.Angry; m[0].temper=.6f; cat.Dangle(man.Grip,man.transform.rotation,.3f,dt); m[0].look=cat.transform.position+Vector3.up*.2f; });
+   man2("man_acts",12.9f,60,floor,keep(0,0),(t,m)=>{ m[0].act=(OwnerRig.Act)(int)Mathf.Clamp(t+.85f,0,12); if(m[0].act==OwnerRig.Act.Type||m[0].act==OwnerRig.Act.Lounge){m[0].sit=1;m[0].seatHeight=.5f;} if(m[0].act==OwnerRig.Act.Scrub)m[0].crouching=true; });
+   man2("man_peek",1f,10,floor,keep(0,0),(t,m)=>{m[0].peeking=true;m[0].mood=OwnerRig.Mood.Angry;m[0].temper=.3f;m[0].look=man.transform.position+man.transform.forward*.9f+Vector3.up*.2f;}); man2("man_winded",1f,10,floor,keep(0,0),(t,m)=>{m[0].winded=true;}); man2("man_flinch",.6f,6,floor,keep(0,0),(t,m)=>{m[0].recoil=1;m[0].mood=OwnerRig.Mood.Shocked;m[0].look=m[0].cat;});
+   man2("man_talk",2f,6,floor,keep(0,0),(t,m)=>{ if(t<.01f)man.voice.Say("Why is there a horse in my hallway?"); }); man2("man_sleep",.4f,12,floor,keep(0,0),(t,m)=>{m[0].lie=1;m[0].seatHeight=.7f;m[0].mood=OwnerRig.Mood.Asleep;});
   }
   Console.WriteLine("recorded "+string.Join(", ",steps.ToArray())); } }

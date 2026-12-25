@@ -19,7 +19,7 @@ V, T, W, COLOUR = mesh["v"], mesh["tri"], mesh["w"], mesh["colour"]
 bones = [l.split("|") for l in open(OUT / ("skeleton.txt" if who == "cat" else "skeleton_owner.txt"))]
 rest = np.array([[float(x) for x in b[2].split()] for b in bones])
 skip = 0 if who == "cat" else len(open(OUT / "skeleton.txt").read().split("\n"))
-size, reach = (320, 240), .46 if who == "cat" else 1.25
+size, reach = ((320, 240), .46) if who == "cat" else ((230, 300), .80)
 
 
 def draw(frame):
@@ -31,7 +31,9 @@ def draw(frame):
             r = np.stack([a[i, 3:6], a[i, 6:9], a[i, 9:12]], 1)
             p[used] += W[used, i:i + 1] * ((V[used] - rest[i]) @ r.T + a[i, :3])
     root = a[0, :3].copy()
-    f = a[[b[0] for b in bones].index("Chest"), 9:12] * (1, 0, 1)
+    f = a[[b[0] for b in bones].index("Chest" if who == "cat" else "Hips"), 9:12] * (1, 0, 1)
+    if who == "owner":   # look at him from where his feet point, also when he is lying down
+        f = a[[b[0] for b in bones].index("ToesR"), 9:12] * (1, 0, 1) + a[[b[0] for b in bones].index("ToesL"), 9:12] * (1, 0, 1)
     f = f / max(np.linalg.norm(f), 1e-6)
     s = np.array((f[2], 0, -f[0]))
     look = {"side": -s, "front": -f, "top": np.array((0, -1., 0)), "quarter": (-s * .7 - f * .5 + np.array((0, -.55, 0))), "back": f + np.array((0, -.35, 0))}[view]
@@ -39,8 +41,8 @@ def draw(frame):
     right = np.cross((0, 1, 0) if view != "top" else f, look)
     right /= np.linalg.norm(right)
     up = np.cross(look, right)
-    centre = np.array((root[0], .19 + max(0, root[1] - .24) if who == "cat" else .9, root[2])) + (f * .05 if who == "cat" else 0)
-    scale = size[0] / 2 / reach / (1 if who == "cat" else .75)
+    centre = np.array((root[0], .19 + max(0, root[1] - .24) if who == "cat" else .88, root[2])) + (f * .05 if who == "cat" else 0)
+    scale = size[0] / 2 / reach
     to = lambda q: np.stack([size[0] / 2 + (q - centre) @ right * scale, size[1] / 2 - (q - centre) @ up * scale], -1)
     img = np.full((size[1], size[0], 3), 236, np.uint8)
     # Floor tiles of 10 cm
