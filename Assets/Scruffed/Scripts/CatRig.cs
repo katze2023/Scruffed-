@@ -44,6 +44,7 @@ public class CatRig : BoneRig
         public float hips, spine, spine2, chest, neck, neck2, head;   // degrees, positive tips the front down
         public float frontZ, backZ, backX, frontHeel, backHeel;    // where the paws go, and how flat the feet lie
         public float tail, curl, wrap;                             // at the root, per joint, and sideways per joint
+        public float roll, coil, curled;                           // over onto its side, spine into a ring, and 0 to 1: legs folded in
 
         public static Shape Mix(Shape a, Shape b, float t)
         {
@@ -65,6 +66,9 @@ public class CatRig : BoneRig
             s.tail = Mathf.Lerp(a.tail, b.tail, t);
             s.curl = Mathf.Lerp(a.curl, b.curl, t);
             s.wrap = Mathf.Lerp(a.wrap, b.wrap, t);
+            s.roll = Mathf.Lerp(a.roll, b.roll, t);
+            s.coil = Mathf.Lerp(a.coil, b.coil, t);
+            s.curled = Mathf.Lerp(a.curled, b.curled, t);
             return s;
         }
     }
@@ -72,8 +76,9 @@ public class CatRig : BoneRig
     static readonly Shape Standing = new Shape { tail = 24f, curl = 5f };
     static readonly Shape Sneaking = new Shape { height = -0.074f, hips = 3f, spine = -3f, spine2 = -1f, chest = 2f, neck = 34f, neck2 = 10f, head = -36f, backZ = 0.012f, tail = -12f, curl = 4f };
     static readonly Shape Sitting = new Shape { height = -0.130f, forward = 0.018f, hips = -50f, spine = 8f, spine2 = 8f, chest = 10f, neck = 10f, neck2 = 8f, head = 6f, frontZ = -0.026f, backZ = 0.100f, backX = 0.014f, backHeel = -50f, tail = 36f, wrap = 21f };
-    static readonly Shape Lying = new Shape { height = -0.120f, hips = 2f, neck = 4f, frontZ = 0.062f, backZ = 0.088f, backX = 0.018f, frontHeel = -42f, backHeel = -52f, tail = -32f, wrap = 17f };
-    static readonly Shape Asleep = new Shape { height = -0.123f, hips = 2f, spine = 3f, spine2 = 2f, chest = 2f, neck = 31f, neck2 = 14f, head = -16f, frontZ = 0.052f, backZ = 0.088f, backX = 0.018f, frontHeel = -46f, backHeel = -52f, tail = -32f, wrap = 25f };
+    static readonly Shape Lying = new Shape { height = -0.140f, hips = -6f, spine = 2f, spine2 = 2f, chest = 2f, neck = 4f, frontZ = 0.080f, backZ = 0.046f, backX = 0.014f, frontHeel = -48f, backHeel = -57f, tail = -32f, wrap = 17f };
+    // Curled up, nose to tail
+    static readonly Shape Asleep = new Shape { height = -0.135f, forward = 0.075f, hips = 2f, spine = 3f, spine2 = 3f, chest = 4f, neck = 16f, neck2 = 8f, head = -4f, roll = -44f, coil = -33f, curled = 1f, tail = -26f, wrap = 18f };
     static readonly Shape Stretching = new Shape { height = 0.008f, hips = 25f, spine = 2f, spine2 = -2f, chest = -10f, neck = -20f, neck2 = -10f, head = 2f, frontZ = 0.100f, frontHeel = -30f, tail = 40f, curl = 8f };
     static readonly Shape Crouching = new Shape { height = -0.060f, hips = -5f, spine = 5f, spine2 = 2f, chest = 2f, neck = -4f, neck2 = -4f, head = -8f, backZ = 0.020f, tail = 6f };
     static readonly Shape Arching = new Shape { height = 0.014f, hips = -25f, spine = 21f, spine2 = 19f, chest = 8f, neck = 8f, neck2 = 6f, head = -14f, frontZ = -0.026f, backZ = 0.040f, tail = 112f, curl = -5f };
@@ -162,7 +167,7 @@ public class CatRig : BoneRig
         breath += dt * Mathf.Lerp(2.1f, 9f, run * 0.7f + m.alarm * 0.3f);
 
         Shape target = Doing == Idle.Sit || Doing == Idle.Groom ? Sitting : Doing == Idle.Lie ? Lying : Doing == Idle.Sleep ? Asleep : Doing == Idle.Stretch ? Stretching : Standing;
-        shape = Shape.Mix(shape, target, 1f - Mathf.Exp(-(speed > 0.1f || air > 0.3f ? 14f : 4.2f) * dt));
+        shape = Shape.Mix(shape, target, 1f - Mathf.Exp(-(speed > 0.1f || air > 0.3f ? 14f : Doing == Idle.Sleep ? 2.2f : 4.2f) * dt));   // nobody hurries into a nap
         Shape now = Shape.Mix(Shape.Mix(shape, Sneaking, sneak), Crouching, wind);
         now = Shape.Mix(now, Arching, arch * (1f - 0.6f * move));
 
@@ -206,11 +211,18 @@ public class CatRig : BoneRig
         float hang = climb * -0.045f;
 
         float height = s.height * (1f - climb) + bounce + hop + hang - run * ground * 0.012f - Mathf.Clamp01(push.z * -0.05f) * 0.018f * ground - m.scramble * 0.03f;
-        Turn(hips, Quaternion.Euler(s.hips - fold * 21f + stretch * 7f + bounce * 60f - Mathf.Clamp(push.z * 0.35f, -7f, 7f) * ground, sway * 4f - bank, sway * 3f),
-            new Vector3(0f, height, s.forward + fold * 0.012f));
-        Pose(spine, s.spine + fold * 18f - stretch * 7f + inhale * 0.4f, sway * -3f + bank * 0.8f);
-        Pose(spine2, s.spine2 + fold * 15f - stretch * 6f + inhale * -0.6f, sway * -3f + bank * 0.8f, sway * -2f);
-        Pose(chest, s.chest + fold * 4f + stretch * 2f + inhale * 0.5f, sway * -1.5f + bank * 0.6f, sway * -3f);
+        Turn(hips, Quaternion.Euler(s.hips - fold * 21f + stretch * 7f + bounce * 60f - Mathf.Clamp(push.z * 0.35f, -7f, 7f) * ground, sway * 4f - bank, sway * 3f + s.roll),
+            new Vector3(s.curled * 0.115f, height, s.forward + fold * 0.012f));
+        Coil(spine, s.coil * 0.95f, s.spine + fold * 18f - stretch * 7f + inhale * 0.4f, sway * -3f + bank * 0.8f);
+        Coil(spine2, s.coil, s.spine2 + fold * 15f - stretch * 6f + inhale * -0.6f, sway * -3f + bank * 0.8f, sway * -2f);
+        Coil(chest, s.coil, s.chest + fold * 4f + stretch * 2f + inhale * 0.5f, sway * -1.5f + bank * 0.6f, sway * -3f);
+    }
+
+    /// Pose, plus a turn along the floor that ignores which way up the body is.
+    void Coil(Bone b, float along, float tip, float yaw = 0f, float roll = 0f)
+    {
+        Quaternion before = b.parent != null ? b.parent.turned : Quaternion.identity;
+        Turn(b, Quaternion.Inverse(before) * Quaternion.Euler(0f, along, 0f) * before * Quaternion.Euler(tip, yaw, roll));
     }
 
     // ---------- Paws ----------
@@ -390,6 +402,19 @@ public class CatRig : BoneRig
         Reach(leg.upper, leg.lower, leg.paw, joint, flat * bend, root.turned);
         Set(leg.paw, paw);
         Set(leg.toes, flat * Quaternion.Euler(toe, 0f, 0f));
+        if (s.curled < 0.01f) return;
+        Quaternion turn = root.turned;
+        Fold(leg.upper, ref turn, leg.front ? 20f : -40f, s.curled);
+        Fold(leg.lower, ref turn, leg.front ? -99f : 65f, s.curled);
+        Fold(leg.paw, ref turn, leg.front ? 59f : -85f, s.curled);
+        Fold(leg.toes, ref turn, leg.front ? 10f : 0f, s.curled);
+    }
+
+    /// Bends a joint by a fixed angle instead of reaching for the floor.
+    void Fold(Bone b, ref Quaternion turn, float angle, float amount)
+    {
+        turn *= Quaternion.Euler(angle, 0f, 0f);
+        Set(b, Quaternion.Slerp(b.turned, turn, amount));
     }
 
     // ---------- Head ----------
@@ -414,12 +439,12 @@ public class CatRig : BoneRig
         groom = Mathf.MoveTowards(groom, Doing == Idle.Groom && speed < 0.1f && m.grounded ? 1f : 0f, dt * 2.6f);
         float lick = groom * Mathf.Sin(time * 11f);
         // The head stays level while the body pitches below it.
-        float level = -Mathf.Clamp(Tilt(chest) - (s.hips + s.spine + s.spine2 + s.chest), -30f, 30f) * 0.8f;
+        float level = -Mathf.Clamp(Tilt(chest) - (s.hips + s.spine + s.spine2 + s.chest), -30f, 30f) * 0.8f * (1f - s.curled);
         float call = m.meow * 20f + m.hiss * -6f;
         float bob = Mathf.Cos(stride * 4f * Mathf.PI) * 1.4f * move * (1f - run);
-        Pose(neck, s.neck + gaze.y * 0.25f + level * 0.5f + run * 16f - call * 0.4f + climb * -26f + groom * 14f - air * pitch * 0.4f, gaze.x * 0.30f + groom * 14f);
-        Pose(neck2, s.neck2 + gaze.y * 0.30f + level * 0.3f + bob - call * 0.3f + climb * -14f + groom * 20f - air * pitch * 0.3f, gaze.x * 0.32f + groom * 10f);
-        Pose(head, s.head + gaze.y * 0.45f + level * 0.2f - run * 12f - bob - call * 0.6f + groom * 26f + lick * 5f - air * pitch * 0.2f, gaze.x * 0.38f + groom * 6f, gaze.x * -0.05f + groom * -8f);
+        Coil(neck, s.coil * 1.25f, s.neck + gaze.y * 0.25f + level * 0.5f + run * 16f - call * 0.4f + climb * -26f + groom * 14f - air * pitch * 0.4f, gaze.x * 0.30f + groom * 14f, s.curled * 10f);
+        Coil(neck2, s.coil * 1.1f, s.neck2 + gaze.y * 0.30f + level * 0.3f + bob - call * 0.3f + climb * -14f + groom * 20f - air * pitch * 0.3f, gaze.x * 0.32f + groom * 10f, s.curled * 10f);
+        Coil(head, s.coil * 0.6f, s.head + gaze.y * 0.45f + level * 0.2f - run * 12f - bob - call * 0.6f + groom * 26f + lick * 5f - air * pitch * 0.2f, gaze.x * 0.38f + groom * 6f, gaze.x * -0.05f + groom * -8f);
     }
 
     /// How far a bone tips forward, in degrees.

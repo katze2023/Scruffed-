@@ -34,6 +34,7 @@ static class Clips{
    scene("swipe",1f,2,living,(t,i)=>{ if(i==12)Mouse.current.leftButton.wasPressedThisFrame=true; },false);
    scene("sit",9f,3,living,(t,i)=>{ if(i==0)typeof(CatController).GetField("stillTime",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,3f); if(i==200)typeof(CatController).GetField("stillTime",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,10.1f); if(i==400)typeof(CatController).GetField("stillTime",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,21.2f); },false);
    scene("idle",48f,30,living,(t,i)=>{},false);
+   scene("nap",9f,10,living,(t,i)=>{ if(i==0)typeof(CatController).GetField("stillTime",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,30f); if(i==120)typeof(CatController).GetField("stillTime",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,42.1f); },false);
    scene("meow",1.4f,3,living,(t,i)=>{ if(i==10)Tap("qKey"); },false);
    scene("hiss",1.8f,3,living,(t,i)=>{ if(i==0){ owner.transform.position=cat.transform.position+new Vector3(.3f,0,1.6f); owner.transform.rotation=Quaternion.Euler(0,180,0); owner.HearCrash(cat.transform.position,60);} if(i==14)Tap("qKey"); },true);
    scene("held",2.4f,3,living,(t,i)=>{ if(i==0){ owner.transform.position=new Vector3(3.6f,.03f,-2.1f); typeof(OwnerBrain).GetMethod("Go",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(owner,new object[]{OwnerBrain.State.Holding}); cat.PickUp(); } if(t>1.2f&&i%7==0)Tap("spaceKey"); },true);

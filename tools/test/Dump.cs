@@ -22,7 +22,7 @@ class P{ public static string F(Vector3 v){return v.x.ToString("R")+" "+v.y.ToSt
    Action<string,string,bool> use=(n,name,typing)=>{ Chore c=null; foreach(var g in GameObject.all)if(g.name==name)c=g.GetComponent<Chore>(); own.transform.position=c.Settles?c.seat:c.transform.position; own.transform.rotation=Quaternion.Euler(0,c.Settles?c.seatAngle:c.transform.eulerAngles.y,0); sit=c.pose==Chore.Pose.Sit?1:0; lie=c.pose==Chore.Pose.Lie?1:0; seat=c.seatHeight; squat=c.pose==Chore.Pose.Crouch; act=c.act; mood=lie>0?OwnerRig.Mood.Asleep:OwnerRig.Mood.Calm; og(90,0,0,-1,false,typing,0,c.pose==Chore.Pose.Lie?0:12); dump(n); };
    Action<float,float,float,float> put=(x,y,z,a)=>{ rig.transform.position=new Vector3(x,y,z); rig.transform.rotation=Quaternion.Euler(0,a,0); };
    put(5.7f,.485f,2.75f,90); rig.Doing=CatRig.Idle.Sit; cg(150,0); use("sofa","Watch the game",false);
-   put(-6.88f,.76f,3.25f,60); cg(20,0); use("sleep","Sleep",false);
+   rig.Doing=CatRig.Idle.Sleep; put(-6.35f,.77f,2.62f,60); cg(200,0); use("sleep","Sleep",false); rig.Doing=CatRig.Idle.Sit; cg(60,0);
    rig.Doing=CatRig.Idle.Stand; put(-1.12f,.77f,4.52f,240); cg(90,0); use("desk","Work at the desk",true);
    rig.Doing=CatRig.Idle.Lie; put(-4.95f,.86f,-1.5f,150); cg(200,0); use("litter","Clean the litter box",true);
    rig.Doing=CatRig.Idle.Stand; put(-5.62f,1.15f,-4.7f,-90); for(int i=0;i<64;i++){Time.time+=dt;rig.Animate(dt,new CatRig.Motion{grounded=true,climbing=true,vertical=1.2f,swipe=-1});} use("climb","Cook",true); cg(40,0);
