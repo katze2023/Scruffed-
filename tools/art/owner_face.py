@@ -6,9 +6,9 @@ import numpy as np
 from PIL import Image
 
 import mesh_tools as mt
-from make_cat import ART
+from characters import ART
 from owner_body import BODY, DATA, WEIGHTS, part
-from owner_hair import tidy
+from mesh_tools import tidy
 
 EYE_SIZE, IRIS = .0165, .0060   # radii in metres. The base mesh has large eyeballs behind normal eyelids.
 EYES = {tag: BODY[np.unique(part(f"helper-{tag.lower()}-eye")[0])] for tag in "RL"}

@@ -119,3 +119,25 @@ def rotation(axis, degrees):
     a = np.radians(degrees)
     k = np.array(((0, -axis[2], axis[1]), (axis[2], 0, -axis[0]), (-axis[1], axis[0], 0)))
     return np.eye(3) + np.sin(a) * k + (1 - np.cos(a)) * k @ k
+
+
+def ribbons(paths, widths, side):
+    """Flat strips along the paths, (count, steps, 3). Where the last width is 0 they end in a point.
+
+    Returns vertices, triangles, UVs per corner (across, along), and which path each vertex belongs to."""
+    n, k = paths.shape[:2]
+    a = paths[:, :, None] + side[:, :, None] * widths[:, :, None, None] * np.array((-.5, .5))[None, None, :, None]
+    v = a.reshape(-1, 3)
+    i = (np.arange(n)[:, None] * k + np.arange(k - 1)[None]).ravel() * 2
+    tri = np.stack([np.stack([i, i + 1, i + 3], 1), np.stack([i, i + 3, i + 2], 1)], 1).reshape(-1, 3)
+    t = np.tile(np.repeat(np.linspace(0, 1, k), 2), n)
+    coord = np.stack([np.tile((0., 1.), n * k), t], 1)
+    if (widths[:, -1] == 0).all():
+        tip = (tri // 2 % k == k - 1).sum(1) == 2   # second triangle of the last step has no area
+        tri = tri[~tip]
+    tri, v, coord, owner = compact(tri, v, coord, np.repeat(np.arange(n), 2 * k))
+    return v, tri, coord[tri], owner
+
+
+def tidy(d):
+    return d / np.maximum(np.linalg.norm(d, axis=-1, keepdims=True), 1e-9)

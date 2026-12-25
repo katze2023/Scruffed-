@@ -11,7 +11,8 @@ from PIL import Image
 from scipy.spatial import cKDTree
 
 import mesh_tools as mt
-from make_cat import ART, lattice
+from characters import ART, lattice
+from mesh_tools import tidy
 from owner_body import BODY, DATA, SHAPES, WEIGHTS, at, part
 
 CROWN = np.array((.014, 1.793, .012))
@@ -60,28 +61,6 @@ def brow(p):
 
 # ---------- Geometry ----------
 
-def ribbons(paths, widths, side):
-    """Flat strips along the paths, (count, steps, 3). Where the last width is 0 they end in a point.
-
-    Returns vertices, triangles, UVs per corner (across, along), and which path each vertex belongs to."""
-    n, k = paths.shape[:2]
-    a = paths[:, :, None] + side[:, :, None] * widths[:, :, None, None] * np.array((-.5, .5))[None, None, :, None]
-    v = a.reshape(-1, 3)
-    i = (np.arange(n)[:, None] * k + np.arange(k - 1)[None]).ravel() * 2
-    tri = np.stack([np.stack([i, i + 1, i + 3], 1), np.stack([i, i + 3, i + 2], 1)], 1).reshape(-1, 3)
-    t = np.tile(np.repeat(np.linspace(0, 1, k), 2), n)
-    coord = np.stack([np.tile((0., 1.), n * k), t], 1)
-    if (widths[:, -1] == 0).all():
-        tip = (tri // 2 % k == k - 1).sum(1) == 2   # second triangle of the last step has no area
-        tri = tri[~tip]
-    tri, v, coord, owner = mt.compact(tri, v, coord, np.repeat(np.arange(n), 2 * k))
-    return v, tri, coord[tri], owner
-
-
-def tidy(d):
-    return d / np.maximum(np.linalg.norm(d, axis=-1, keepdims=True), 1e-9)
-
-
 def grow(skin, density, count, direction, length, width, lift, droop, steps, rng, stray=.3):
     """Strands with their roots spread over the skin by density. "direction(points, normals)" gives the way they lie."""
     v, tri = skin["v"], skin["tri"]
@@ -100,7 +79,7 @@ def grow(skin, density, count, direction, length, width, lift, droop, steps, rng
     side = tidy(np.cross(along, up[:, None] + rng.normal(0, .5, (len(p), 1, 3))))
     thick = width * rng.uniform(.75, 1.2, (len(p), 1)) * np.array((1, .95, .75, .5, .3))[np.linspace(0, 4, steps).astype(int)][None]
     thick[:, -1] = 0
-    out, f, uv, owner = ribbons(path, thick, side)
+    out, f, uv, owner = mt.ribbons(path, thick, side)
     return dict(v=out, tri=f, uv=uv, w=mt.limit(mix(skin["w"])[owner]), shapes=mix(skin["shapes"].transpose(1, 0, 2))[owner].transpose(1, 0, 2),
                 n=up[owner])
 
@@ -167,7 +146,7 @@ def lashes(rng):
     path, thick, shape = np.concatenate(paths), np.concatenate(thick), np.concatenate(shapes)
     along = tidy(np.gradient(path, axis=1))
     side = tidy(np.cross(along, np.array((0, .35, 1.0))))
-    v, tri, uv, owner = ribbons(path, thick, side)
+    v, tri, uv, owner = mt.ribbons(path, thick, side)
     # Every vertex takes the movement of the nearest point on its own lash
     level = np.linalg.norm(path[owner] - v[:, None], axis=2).argmin(1)
     body = np.unique(part("body")[0])
@@ -257,7 +236,7 @@ def cards(skin, rng):
     side = tidy(side * np.cos(lean) + ups * np.sin(lean))
     wide = np.interp(length, (.010, .02, .05), (.0055, .0075, .0105)) * rng.uniform(.8, 1.2, m)
     taper = np.array((.75, 1, 1, .95, .85, .7, .5))
-    out, f, uv, owner = ribbons(path, wide[:, None] * taper[None], side)
+    out, f, uv, owner = mt.ribbons(path, wide[:, None] * taper[None], side)
     # Short locks use the tips of the texture, and wisps stay on the outside
     column = np.where(rise > .009, rng.integers(4, LOCKS, m), rng.integers(0, 5, m))
     first = np.clip(1 - length / .045, 0, .55)

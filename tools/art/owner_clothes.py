@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
 
 import mesh_tools as mt
-from make_cat import b
+from characters import b
 from owner_body import BODY, FLOOR, NAMES, SIDES, TPOSE, WEIGHTS, at, bone, part, reach, settle
 
 

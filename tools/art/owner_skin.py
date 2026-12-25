@@ -12,9 +12,10 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image
 
 import mesh_tools as mt
-from make_cat import ART, lattice, rasterise
+from characters import ART, lattice, rasterise, save_atlas
+from mesh_tools import tidy
 from owner_body import FINGERS, TAILS, at, bone
-from owner_hair import beard, brow, ear, scalp, tidy
+from owner_hair import beard, brow, ear, scalp
 
 SIZE = 4096
 MELANIN, BLOOD = np.array((.35, .60, .85), np.float32), np.array((.10, .90, .78), np.float32)
@@ -242,7 +243,7 @@ def paint(skin):
     # Light that has bounced around inside skin keeps shadows warm
     ao = np.clip(ao * 1.08, .04, 1)
     colour *= np.stack([ao ** .55, ao ** .85, ao ** .95], 1)
-    save("OwnerSkin", hit, np.column_stack([colour, smooth]))
+    save_atlas("OwnerSkin", hit, np.column_stack([colour, smooth]))
     relief(hit, place, height)
 
 
@@ -258,16 +259,6 @@ def paw(x, y):
 
 def ease(x):
     return x * x * (3 - 2 * x)
-
-
-def save(name, hit, values):
-    """Bleeds colours past the UV islands, so distant mip levels stay clean, and writes the texture."""
-    img = np.zeros((*hit.shape, 4), np.uint8)
-    img[hit] = (np.clip(values, 0, 1) * 255 + .5).astype(np.uint8)
-    _, lab = cv2.distanceTransformWithLabels((~hit).astype(np.uint8), cv2.DIST_L2, 3, labelType=cv2.DIST_LABEL_PIXEL)
-    lut = np.zeros((lab.max() + 1, 4), np.uint8)
-    lut[lab[hit]] = img[hit]
-    Image.fromarray(lut[lab][::-1], "RGBA").save(ART / f"Textures/{name}.png")
 
 
 def relief(hit, place, height, size=2048):
