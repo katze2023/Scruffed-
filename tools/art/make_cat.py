@@ -72,7 +72,9 @@ def main():
 
     fur, *lie = cat_coat.shells(v, tri, uv, w, shapes)
     add(rig, BONES, "CatFur", " ".join(f"CatFur{i:02d}" for i in range(1, cat_coat.SHELLS + 1)), fur["v"], fur["tri"], fur["uv"], fur["w"], fur["shapes"], fur["n"], fur["look"])
-    hair = cat_coat.guard_hairs(v, tri, uv, w, shapes, *lie)
+    hair, tufts = cat_coat.guard_hairs(v, tri, uv, w, shapes, *lie), cat_coat.ear_hairs(v, tri, uv, w, fur["shapes"])
+    tufts["tri"] = tufts["tri"] + len(hair["v"])
+    hair = {k: np.concatenate([hair[k], tufts[k]]) for k in ("v", "tri", "uv", "w", "n")} | {"shapes": {k: np.concatenate([d, tufts["shapes"][k]]) for k, d in hair["shapes"].items()}}
     add(rig, BONES, "CatHair", "CatHair", hair["v"], hair["tri"], hair["uv"], hair["w"], hair["shapes"], hair["n"])
     wv, wt, ww = cat_coat.whiskers()
     blank = lambda t: np.zeros((len(t), 3, 2))

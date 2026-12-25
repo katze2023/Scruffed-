@@ -17,6 +17,7 @@ WITHERS, SHOULDER, ELBOW, WRIST, KNUCKLE = (.017, .232, .084), (.031, .184, .122
 HIP, KNEE, HOCK, BALL = (.026, .204, -.126), (.042, .134, -.080), (.040, .066, -.158), (.040, .0135, -.134)
 HEAD, TILT, BIG = np.array((0, .3040, .2030)), math.radians(10), 1.12   # middle of the skull, how far the nose points down, and size
 EYE, EYE_SIZE = np.array((.0165, .0040, .0182)), .0110        # in the head's own space
+EAR, EAR_TALL, EAR_LEAN, EAR_TURN = np.array((.0195, .0200, -.0095), np.float32), .0470, -.27, .50
 HINGE = np.array((0, -.0085, -.0110))                         # of the jaw
 GAPE = math.radians(24)                                       # the mouth is sculpted open and then closed
 TAIL = [np.array((0, .2175 - .0085 * i, -.1760 - .0350 * i)) for i in range(9)]
@@ -190,20 +191,40 @@ def head(p):
     return smin(d, ears(h), .0065) * BIG
 
 
+def ear_space(h):
+    """Head space to the space of the right ear: x from its inner to its outer edge, y up, z out of the opening."""
+    e = h - EAR
+    c, s = math.cos(EAR_LEAN), math.sin(EAR_LEAN)
+    x, y = e[..., 0] * c + e[..., 1] * s, -e[..., 0] * s + e[..., 1] * c
+    c, s = math.cos(EAR_TURN), math.sin(EAR_TURN)
+    return np.stack([x * c - e[..., 2] * s, y, x * s + e[..., 2] * c], -1)
+
+
+def from_ear(q):
+    """And back to head space."""
+    c, s = math.cos(EAR_TURN), math.sin(EAR_TURN)
+    x, z = q[..., 0] * c + q[..., 2] * s, -q[..., 0] * s + q[..., 2] * c
+    c, s = math.cos(EAR_LEAN), math.sin(EAR_LEAN)
+    return np.stack([x * c - q[..., 1] * s, x * s + q[..., 1] * c, z], -1) + EAR
+
+
+def ear_width(t):
+    """Half the width of the ear, t from the root (0) to the tip (1)."""
+    return .0212 * (1 - t ** 1.8) ** .85 + .0010
+
+
+def ear_sheet(x, t):
+    """How far out the middle of the curved sheet lies."""
+    return -.0095 * (1 - .35 * t) + 21 * x ** 2 * (1 - .45 * t) - .0035 * t
+
+
 def ears(h):
     """Curved sheets, open to the front and outwards, with the little fold on the outer edge that nobody can explain."""
-    lean, turn = -.27, .50
-    e = h - np.array((.0195, .0200, -.0095), np.float32)
-    c, s = math.cos(lean), math.sin(lean)
-    x, y = e[..., 0] * c + e[..., 1] * s, -e[..., 0] * s + e[..., 1] * c
-    c, s = math.cos(turn), math.sin(turn)
-    x, z = x * c - e[..., 2] * s, x * s + e[..., 2] * c
-    tall = .0470
-    t = np.clip(y / tall, 0, 1)
-    wide = .0212 * (1 - t ** 1.8) ** .85 + .0010
-    bowl = -.0095 * (1 - .35 * t) + 21 * x ** 2 * (1 - .45 * t) - .0035 * t
-    d = np.maximum.reduce([np.abs(z - bowl) - (.0021 - .0010 * t), (np.abs(x) - wide) * .9, y - tall, -.012 - y])
-    fold = cone(np.stack([x, y, z], -1), (.0170, .0060, .0010), (.0168, .0150, .0005), .0016, .0010)
+    q = ear_space(h)
+    x, y, z = q[..., 0], q[..., 1], q[..., 2]
+    t = np.clip(y / EAR_TALL, 0, 1)
+    d = np.maximum.reduce([np.abs(z - ear_sheet(x, t)) - (.0021 - .0010 * t), (np.abs(x) - ear_width(t)) * .9, y - EAR_TALL, -.012 - y])
+    fold = cone(q, (.0170, .0060, .0010), (.0168, .0150, .0005), .0016, .0010)
     return smin(d, fold, .0015)
 
 

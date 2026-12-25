@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 import mesh_tools as mt
-from cat_body import BONES, EYE, EYE_SIZE, TAIL, WRIST, eye_axes, from_head, head_space, skull
+from cat_body import BONES, EAR_TALL, EYE, EYE_SIZE, TAIL, WRIST, ear_sheet, ear_space, ear_width, eye_axes, from_ear, from_head, head_space, skull
 from characters import cone, lattice, rasterise, save_atlas
 from mesh_tools import tidy
 
@@ -59,7 +59,10 @@ def inner_ear(h, n):
     """1 in the bowl of the ear, which is the side that looks forward and outward, away from the skull."""
     q = np.stack([np.abs(h[:, 0]), h[:, 1], h[:, 2]], 1).astype(np.float32)
     front = n[:, 2] * .85 + n[:, 0] * np.sign(h[:, 0]) * .50
-    return np.clip((skull(q) - .0030) / .0030, 0, 1) * np.clip(front / .35, 0, 1) * np.clip((h[:, 1] - .0195) / .006, 0, 1) * (np.linalg.norm(h, axis=1) < .095)
+    e = ear_space(q)
+    t = np.clip(e[:, 1] / EAR_TALL, 0, 1)
+    rim = np.clip((ear_width(t) - np.abs(e[:, 0]) - .0004) / .0014, 0, 1) * np.clip((.93 - t) / .06, 0, 1)      # the fur comes over the edge
+    return np.clip((skull(q) - .0030) / .0030, 0, 1) * np.clip(front / .35, 0, 1) * np.clip((h[:, 1] - .0195) / .006, 0, 1) * (np.linalg.norm(h, axis=1) < .095) * rim
 
 
 def length(p, n):
@@ -79,7 +82,7 @@ def length(p, n):
     face = np.where((h[:, 1] < -.0175) & (h[:, 2] > .012), .0034, face)                                               # chin
     out = out * (1 - head) + face * head
     ear = np.clip((h[:, 1] - .024) / .006, 0, 1) * (np.linalg.norm(h, axis=1) < .095)
-    out = out * (1 - ear) + (.0026 + .0045 * inner_ear(h, n) * np.clip((.040 - h[:, 1]) / .012, 0, 1)) * ear
+    out = out * (1 - ear) + .0026 * (1 - inner_ear(h, n)) * ear      # hardly any inside, see ear_hairs
     eye = np.linalg.norm(np.stack([ax, h[:, 1], h[:, 2]], 1) * (0, 1, 1) + np.stack([np.abs(h[:, 0]), 0 * y, 0 * y], 1) - EYE, axis=1)
     out = np.minimum(out, np.clip((eye - EYE_SIZE - .0021) * .80, 0, 1))
     pads = np.clip((.0030 - y) / .0015, 0, 1)
@@ -110,6 +113,23 @@ def lay(p, n):
 
 # ---------- Colour ----------
 
+def ear_skin(h, p, where):
+    """The inside of the ears: light shines through the thin rim, the way down is dark, and a few veins branch out."""
+    q = ear_space(h * np.where(h[:, :1] < 0, (-1, 1, 1), (1, 1, 1)).astype(np.float32))
+    t = np.clip(q[:, 1] / EAR_TALL, 0, 1)
+    rim = np.clip(1 - (ear_width(t) - np.abs(q[:, 0])) / .010, 0, 1) ** 1.5
+    deep = np.clip(1 - t / .55, 0, 1) * np.clip(1 - np.abs(q[:, 0]) / .017, 0, 1)
+    wind = noise(p, 60, 41) * .006
+    vein = np.minimum.reduce([np.abs(q[:, 0] - x - slope * q[:, 1] + wind) for x, slope in ((-.006, -.13), (.001, .02), (.007, .16), (.002, .30), (-.002, -.30))])
+    vein = np.clip(1 - vein / .0007, 0, 1) * np.clip(t * 3, 0, 1) * np.clip((.95 - t) * 3, 0, 1)
+    tone = np.array((.86, .645, .60), np.float32) * (1 + .10 * noise(p, 300, 35) + .16 * noise(p, 45, 42))[:, None]
+    tone = tone * (1 - rim[:, None]) + np.array((.89, .71, .66), np.float32) * rim[:, None]
+    tone = tone * (1 - .55 * deep[:, None] * np.array((.62, 1, 1), np.float32)) * (1 - .22 * vein[:, None] * np.array((.45, 1, .9), np.float32))
+    out = np.zeros((len(where), 3), np.float32)
+    out[where] = tone
+    return out
+
+
 def paint(v, tri, uv):
     n = mt.normals(v, tri)
     tex, hit = rasterise(uv, tri, np.column_stack([v, n]).astype(np.float32), SIZE)
@@ -131,8 +151,8 @@ def paint(v, tri, uv):
     c *= (1 + .10 * (strand - .5) + .06 * noise(p, 55, 34))[:, None]
     # Bare skin: nose with a freckle, bowl of the ear, pads with one black bean
     pink = np.array((.80, .53, .50), np.float32) * (1 + .12 * noise(p, 500, 35))[:, None]
-    bowl = inner_ear(h, n)[:, None] * (.88 - .25 * strand[:, None])
-    c = c * (1 - bowl) + pink * np.array((1.16, 1.42, 1.42), np.float32) * bowl
+    bowl = inner_ear(h, n) * np.clip((.0048 - length(p, n)) / .0015, 0, 1)
+    c = c * (1 - bowl[:, None]) + ear_skin(h[bowl > 0], p[bowl > 0], bowl > 0) * bowl[:, None]
     pads = np.clip((.0036 - p[:, 1]) / .0012, 0, 1)
     bean = np.clip(5 * blob(p, (-.029, .003, .118), (.008, .010, .012)), 0, 1)
     pad = pink * (1 - .85 * bean[:, None])
@@ -209,6 +229,35 @@ def guard_hairs(v, tri, uv, w, shapes, size, down, n, more, count=15000):
     level = (step / 3)[:, None]
     made["Puff"] = (up[owner] * level * (.15 + mix(more)[owner])[:, None] - way[owner] * level ** 1.6 * .45) * long[owner][:, None] * .85
     return dict(v=out, tri=f, uv=root[owner][f], w=mt.limit(mix(w)[owner]), n=up[owner], shapes=made)
+
+
+def ear_hairs(v, tri, uv, w, shapes, each=360):
+    """The long pale hairs that grow from the inner edge of the ear across its opening."""
+    rng = np.random.default_rng(12)
+    s = np.linspace(0, 1, 5)[:, None]
+    white = np.flatnonzero((blackness(v[tri].mean(1)) < -1.5) & (v[tri].mean(1)[:, 1] > .15))
+    paths, roots = [], []
+    for sign in (1, -1):
+        for k in range(each):
+            if k < each * .68:       # from the edge outwards and up
+                y = .030 * rng.uniform() ** 1.3 - .002
+                t = max(y, 0) / EAR_TALL
+                x = -ear_width(t) * rng.uniform(.35, .93)
+                way = np.array((rng.uniform(.005, .021), rng.uniform(.003, .017), rng.uniform(.000, .005))) * (1 - .45 * t)
+            else:                    # and a tuft out of the bottom
+                x, y, t = rng.uniform(-.012, .008), rng.uniform(-.005, .003), 0
+                way = np.array((rng.uniform(-.004, .006), rng.uniform(.010, .022), rng.uniform(.002, .008)))
+            start = np.array((x, y, ear_sheet(x, t) + .0014))
+            path = from_head(from_ear(start + way * s + np.array((rng.uniform(-.001, .005), -.001, -.003)) * s ** 2) * (sign, 1, 1))
+            paths.append(path)
+            roots.append(path[0])
+    paths = np.array(paths)
+    side = tidy(np.cross(tidy(np.gradient(paths, axis=1)), rng.normal(0, 1, (len(paths), 1, 3)) + (0, 0, 1.5)))
+    thick = np.array((.00015, .00015, .00012, .00008, 0))[None] * rng.uniform(.7, 1.3, (len(paths), 1))
+    out, f, _, owner = mt.ribbons(paths, thick, side)
+    colour = uv[rng.choice(white, len(paths))].mean(1)
+    up = np.broadcast_to(from_head((0, .3, 1)) - from_head((0, 0, 0)), out.shape)
+    return dict(v=out, tri=f, uv=colour[owner][f], w=mt.limit(mt.borrow(np.array(roots), v, w, 4)[owner]), n=tidy(up), shapes={k: np.zeros_like(out) for k in shapes})
 
 
 def whiskers():
