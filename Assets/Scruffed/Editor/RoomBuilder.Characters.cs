@@ -22,8 +22,15 @@ public static partial class RoomBuilder
             fur.color = new Color(shade, shade, shade);
             MakeCutout(fur, "CatFur", 0.10f + 0.80f * Mathf.Pow(t, 0.9f));
         }
-        Surface("CatEye", "FFFFFF", 0.96f).mainTexture = LoadTexture("CatEye", false);
+        Material hair = Surface("CatHair", "FFFFFF", 0.3f);   // single hairs take their colour from the coat below them
+        hair.mainTexture = LoadTexture("CatFur", false);
+        MakeTwoSided(hair);
+        MakeMatte(Surface("CatEye", "FFFFFF", 0.7f, "CatEye"));
+        MakeTransparent(Surface("CatCornea", "FFFFFF", 0.98f), 0.01f);
         Surface("CatWhisker", "F4F2EE", 0.4f);
+        Surface("CatTooth", "F2EBD9", 0.75f);
+        Surface("CatTongue", "D9827F", 0.6f);
+        Surface("CatClaw", "E9DCCB", 0.6f);
     }
 
     static CatController BuildCat(Vector3 position)
@@ -52,7 +59,7 @@ public static partial class RoomBuilder
         foreach (SkinnedMeshRenderer r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
         {
             r.updateWhenOffscreen = true;
-            if (r.name == "CatFur" || r.name == "CatWhiskers") r.shadowCastingMode = ShadowCastingMode.Off;
+            if (r.name == "CatFur" || r.name == "CatHair" || r.name == "CatWhiskers" || r.name == "CatCornea") r.shadowCastingMode = ShadowCastingMode.Off;
         }
         CatRig rig = cat.AddComponent<CatRig>();
         rig.visual = visual;
@@ -122,7 +129,11 @@ public static partial class RoomBuilder
         Transform visual = new GameObject("Visual").transform;
         visual.SetParent(o.transform, false);
         Transform model = Model("Owner", visual, new Vector3(0f, -0.0165f, 0f)).transform;
-        foreach (SkinnedMeshRenderer r in model.GetComponentsInChildren<SkinnedMeshRenderer>()) r.updateWhenOffscreen = true;
+        foreach (SkinnedMeshRenderer r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            r.updateWhenOffscreen = true;
+            if (r.name == "OwnerCornea") r.shadowCastingMode = ShadowCastingMode.Off;
+        }
         OwnerRig rig = o.AddComponent<OwnerRig>();
         rig.visual = visual;
         rig.carried = Model("PillBottle", o.transform, Vector3.zero);

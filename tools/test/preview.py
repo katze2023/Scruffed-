@@ -79,7 +79,7 @@ for l in L:
                 W=np.zeros((len(V),len(sk))); gi={g.index:[s[0] for s in sk].index(g.name) for g in o.vertex_groups}
                 for v in o.data.vertices:
                     for g in v.groups: W[v.index,gi[g.group]]=g.weight
-                o.parent=None; o.matrix_world=Matrix(); o.visible_shadow=not o.name.startswith(('CatFur','CatWh')); cat.append((o,U,W/np.maximum(W.sum(1,keepdims=True),1e-9),who,keys)); print(o.name,len(V),'bounds',U.min(0).round(3),U.max(0).round(3))
+                o.parent=None; o.matrix_world=Matrix(); o.visible_shadow=not o.name.startswith(('CatFur','CatHair','CatWh','CatCor','OwnerCor')); cat.append((o,U,W/np.maximum(W.sum(1,keepdims=True),1e-9),who,keys)); print(o.name,len(V),'bounds',U.min(0).round(3),U.max(0).round(3))
             for o in new:
                 if o.type!='MESH': bpy.data.objects.remove(o)
             cache[f]=[]; continue
