@@ -16,6 +16,7 @@ OUT = Path(__file__).resolve().parents[2] / "Assets/Scruffed/Models"
 # How many metres one copy of the texture covers.
 TILE = {"FloorOak": 2.1, "Walnut": 0.9, "Oak": 0.9, "Sofa": 0.22, "Cushion": 0.16, "Curtain": 0.3, "Wall": 1.6,
         "Ceiling": 1.6, "Quartz": 1.4, "Tiles": 0.6, "Cardboard": 0.4}
+ALIGNED = {"Brick", "Tiles", "HexFloor", "PlayMat", "FacadeRed", "FacadeTan", "FacadeGlass", "Plaid"}
 rnd = random.Random(5)
 
 
@@ -35,7 +36,8 @@ class Model:
         faces = [f for f in faces if f.is_valid]
         if uv == "box":
             scale = 1 / TILE.get(mat, 1.0)
-            ou, ov = rnd.random(), rnd.random()
+            # Bricks, tiles and facades have to line up from one piece of wall to the next.
+            ou, ov = (0, 0) if mat in ALIGNED else (rnd.random(), rnd.random())
             for f in faces:
                 f.normal_update()
                 a = max(range(3), key=lambda i: abs(f.normal[i]))
