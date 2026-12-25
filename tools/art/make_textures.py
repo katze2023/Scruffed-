@@ -334,7 +334,7 @@ def house_prints():
     d = ImageDraw.Draw(im)
     d.rectangle([0, 0, 1024, 44], fill=(32, 98, 70))
     d.text((18, 22), "household_budget_FINAL_v7", (255, 255, 255), font(22), anchor="lm")
-    rows = (("Item", "Planned", "Actual"), ("Rent", "900", "900"), ("Food", "250", "240"), ("Cat food", "40", "385"), ("Vases", "0", "610"), ("Curtains", "0", "275"), ("More curtains", "0", "275"), ("Therapy", "0", "TBD"))
+    rows = (("Item", "Planned", "Actual"), ("Rent", "$4,800", "$4,800"), ("Bagels", "$60", "$140"), ("Cat food", "$40", "$385"), ("Vases", "$0", "$610"), ("Curtains", "$0", "$275"), ("More curtains", "$0", "$275"), ("Therapy", "$0", "TBD"))
     for r, row in enumerate(rows):
         yy = 74 + r * 60
         d.line([(0, yy + 30), (690, yy + 30)], (206, 210, 214), 2)
@@ -348,7 +348,163 @@ def house_prints():
     out("WorkScreen", im, .8)
 
 
+def new_york_surfaces():
+    n = 1024
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+
+    # Old brick wall: 4 bricks by 12 courses in 0.9 m
+    course = np.floor(y / (n / 12))
+    shift = (course % 2) * n / 8
+    wx, wy = (noise(n, 26, seed=101) - .5) * 9, (noise(n, 26, seed=102) - .5) * 9
+    fx, fy = (x + shift + wx) % (n / 4), (y + wy) % (n / 12)
+    d = np.minimum(np.minimum(fx, n / 4 - fx), np.minimum(fy, n / 12 - fy)) + (noise(n, 90, seed=103) - .5) * 7
+    body = np.clip((d - 5) / 5, 0, 1)
+    lut = np.random.default_rng(104).random((12, 4, 2))
+    col = (np.floor((x + shift + wx) / (n / 4)) % 4).astype(int)
+    k = lut[course.astype(int) % 12, col]
+    brick = mix((.50, .21, .145), (.63, .315, .215), k[..., 0]) * (.72 + .45 * k[..., 1:2]) * (.78 + .44 * fractal(n, 24, 105)[..., None])
+    soot = np.clip(fractal(n, 5, 106) * 2.4 - 1.25, 0, 1)[..., None]
+    rgb = mix((.66, .62, .56), (0, 0, 0), np.zeros_like(body)) * (1 - body[..., None]) * (.85 + .3 * noise(n, 120, seed=107)[..., None]) + brick * body[..., None]
+    save("Brick", rgb * (1 - .28 * soot), .12 + .1 * body, body * 2.6 + fractal(n, 40, 108) * 1.3, 1.5)
+
+    # Facades across the street: three windows by three floors in 9 m
+    def facade(name, wall, trim, seed, glassy):
+        r = np.random.default_rng(seed)
+        c = n / 3
+        fx, fy = (x % c) / c, 1 - (y % c) / c
+        ix, iy = (x // c).astype(int) % 3, (y // c).astype(int) % 3
+        lit, blind, tone = r.random((3, 3)) < .34, r.random((3, 3)) * .6, r.random((3, 3))
+        w = (np.abs(fx - .5) < (.42 if glassy else .21)) & (fy > (.12 if glassy else .24)) & (fy < (.94 if glassy else .80))
+        frame = w & ((np.abs(np.abs(fx - .5) - (.42 if glassy else .21)) < .014) | (np.abs(fy - .52) < .012) | (glassy & (np.abs(fx - .5) < .008)))
+        img = np.empty((n, n, 3), np.float32)
+        img[:] = np.array(wall)
+        img *= (.86 + .28 * fractal(n, 30, seed + 1))[..., None]
+        if not glassy:
+            img *= (1 - .10 * ((y % 14) < 2))[..., None]
+            img[(np.abs(fx - .5) < .245) & (fy > .205) & (fy < .245)] = trim
+            img[(np.abs(fx - .5) < .235) & (fy > .80) & (fy < .85)] = trim
+            img[(fy > .965)] = np.array(trim) * .85
+        sky = np.array((.30, .37, .45)) * (.55 + .7 * fy[..., None])
+        warm = np.array((.96, .74, .42)) * (.7 + .35 * fy[..., None])
+        pane = np.where(lit[iy, ix][..., None], warm, sky * (.7 + .5 * tone[iy, ix][..., None]))
+        pane = np.where((fy > .80 - blind[iy, ix] * .5)[..., None] & (not glassy), np.array((.72, .69, .62)) * .8, pane)
+        img[w] = pane[w]
+        img[frame] = (.09, .09, .10) if glassy else (.80, .78, .73)
+        save(name, img, .15 + .7 * (w & ~frame))
+    facade("FacadeRed", (.46, .24, .18), (.62, .58, .52), 111, False)
+    facade("FacadeTan", (.60, .50, .38), (.70, .66, .58), 121, False)
+    facade("FacadeGlass", (.22, .25, .28), (.3, .3, .3), 131, True)
+
+    # Bathroom floor: small white hexagons with black flowers
+    cols, rows = 16, 14
+    best, second, owner = np.full((n, n), 1e9, np.float32), np.full((n, n), 1e9, np.float32), np.zeros((n, n), int)
+    for r in range(-1, rows + 1):
+        for c in range(-1, cols + 1):
+            cx, cy = (c + (r % 2) * .5) * n / cols, r * n / rows
+            dist = np.hypot(x - cx, (y - cy) * (n / cols) / (n / rows) * .866)
+            near = dist < best
+            second = np.where(near, best, np.minimum(second, dist))
+            owner = np.where(near, (r % rows) * cols + c % cols, owner)
+            best = np.minimum(best, dist)
+    body = np.clip((second - best - 3) / 5, 0, 1)
+    r, c = owner // cols, owner % cols
+    dark = ((r % 7 == 3) & (c % 8 == 4))
+    tile = np.where(dark[..., None], np.array((.06, .06, .07)), np.array((.90, .90, .87)) * (.95 + .1 * np.random.default_rng(141).random(rows * cols)[owner][..., None]))
+    save("HexFloor", np.array((.52, .51, .49)) * (1 - body[..., None]) + tile * body[..., None], .25 + .55 * body, body * 1.8, 1.2)
+
+    crease = np.abs(fractal(n, 9, 151, 5) - .5)
+    crease = np.exp(-(crease / .012) ** 2)
+    pebble = noise(n, 150, seed=152)
+    save("Leather", np.repeat((.80 + .28 * (fractal(n, 5, 153) - .5) + .16 * (pebble - .5) - .22 * crease)[..., None], 3, 2), .52 + .2 * pebble - .2 * crease, pebble * 1.1 - crease * 1.8, 1.3)
+
+    # Red buffalo plaid throw
+    a, b = ((x // 128) % 2), ((y // 128) % 2)
+    twill = .85 + .3 * (((x + y) % 8) < 4)
+    plaid = np.where((a + b)[..., None] == 2, np.array((.56, .07, .06)), np.where((a + b)[..., None] == 1, np.array((.25, .04, .04)), np.array((.05, .04, .045))))
+    save("Plaid", plaid * twill[..., None] * (.8 + .4 * noise(n, 220, seed=161)[..., None]), .08, noise(n, 200, seed=162), 1.6)
+
+
+def new_york_prints():
+    dark, eye = (34, 33, 36), (216, 168, 62)
+
+    def out(name, im, smooth=.35):
+        save(name, np.asarray(im, np.float32) / 255, smooth)
+
+    # A transit map for cats
+    w, h = 900, 1200
+    im = Image.new("RGB", (w * 2, h * 2), (236, 233, 222))
+    d = ImageDraw.Draw(im)
+    s = lambda *p: [(x * 2, y * 2) for x, y in p]
+    d.polygon(s((0, 150), (150, 150), (210, 520), (170, 900), (250, 1200), (0, 1200)), (178, 208, 224))
+    d.polygon(s((720, 150), (900, 150), (900, 1200), (610, 1200), (690, 860), (640, 560)), (178, 208, 224))
+    d.rounded_rectangle([370 * 2, 330 * 2, 470 * 2, 620 * 2], 16, fill=(196, 218, 178))
+    d.text((420 * 2, 475 * 2), "BIG PARK\n(birds)", (92, 122, 78), font(34), anchor="mm", align="center")
+    lines = (((214, 62, 48), ((290, 190), (290, 640), (360, 760), (360, 1130))), ((38, 120, 190), ((540, 190), (540, 640), (440, 800), (440, 1130))),
+             ((240, 170, 40), ((230, 300), (560, 300), (800, 420))), ((60, 150, 84), ((250, 700), (600, 700), (800, 820))), ((130, 80, 160), ((280, 1010), (460, 1010), (820, 1080))))
+    for c, pts in lines:
+        d.line(s(*pts), c, 26, joint="curve")
+    stops = ((290, 230, "Nap St"), (290, 420, "Tuna Sq"), (290, 560, "Sunbeam Av"), (360, 870, "Couch Island"), (360, 1090, "Under the Bed"), (540, 230, "Windowsill Hts"), (540, 420, "Red Dot Plaza"),
+             (540, 560, "Yarn Terminal"), (440, 900, "Litter Blvd"), (700, 366, "Pigeon Pt"), (700, 760, "Fishmarket"), (690, 1055, "Vet (skips)"))
+    for x, y, t in stops:
+        d.ellipse([x * 2 - 17, y * 2 - 17, x * 2 + 17, y * 2 + 17], (255, 255, 255), (20, 20, 24), 7)
+        d.text((x * 2 + 30, y * 2 - 4), t, (30, 30, 34), font(31), anchor="lm")
+    d.rectangle([0, 0, w * 2, 150 * 2], fill=(24, 26, 32))
+    d.text((60, 105), "CATROPOLITAN TRANSIT", (250, 250, 250), font(86), anchor="lm")
+    d.text((62, 215), "Service resumes when we feel like it", (240, 200, 70), font(44), anchor="lm")
+    out("PrintTransit", im.resize((w, h), Image.LANCZOS))
+
+    im = Image.new("RGB", (900, 600), (244, 186, 120))
+    a = np.asarray(im, np.float32) * np.linspace(.92, 1.06, 600)[:, None, None]
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    d.ellipse([560, 120, 760, 320], (250, 226, 170))
+    r = np.random.default_rng(7)
+    for base, c, lo, hi in ((600, (206, 130, 104), 230, 400), (600, (132, 76, 84), 130, 320), (600, (46, 38, 56), 60, 210)):
+        x = -10
+        while x < 900:
+            bw, bh = int(r.integers(34, 88)), int(r.integers(lo, hi))
+            d.rectangle([x, base - bh, x + bw, base], fill=c)
+            if r.random() < .3:
+                d.rectangle([x + bw * .3, base - bh - 26, x + bw * .7, base - bh], fill=c), d.line([x + bw / 2, base - bh - 70, x + bw / 2, base - bh], c, 4)
+            x += bw + 2
+    cat_face(d, 214, 420, 62, (24, 20, 30), (244, 186, 120))
+    d.text((40, 60), "THE CITY THAT NAPS", (90, 40, 52), font(58), anchor="lm")
+    out("PrintSkyline", im)
+
+    im = Image.new("RGB", (640, 640), (232, 222, 200))
+    d = ImageDraw.Draw(im)
+    d.ellipse([70, 70, 570, 570], outline=(176, 36, 30), width=16)
+    d.polygon([(320, 470), (206, 236), (434, 236)], (240, 190, 86)), d.rounded_rectangle([194, 206, 446, 250], 20, fill=(196, 122, 60))
+    for px, py in ((292, 296), (352, 290), (322, 356), (318, 420)):
+        d.ellipse([px - 20, py - 20, px + 20, py + 20], (186, 44, 34))
+    d.rectangle([150, 96, 490, 188], fill=(232, 222, 200)), d.rectangle([126, 490, 514, 552], fill=(232, 222, 200))
+    d.text((320, 142), "TONY'S", (176, 36, 30), font(74), anchor="mm")
+    d.text((320, 520), "FAMOUS PIZZA", (176, 36, 30), font(42), anchor="mm")
+    out("PrintPizza", im, .2)
+
+    im = Image.new("RGB", (640, 400), (242, 176, 190))
+    d = ImageDraw.Draw(im)
+    for i, c in enumerate(((112, 62, 40), (250, 240, 230), (120, 190, 200))):
+        cx = 150 + i * 170
+        d.ellipse([cx - 66, 200, cx + 66, 332], (206, 150, 92)), d.ellipse([cx - 58, 206, cx + 58, 322], c), d.ellipse([cx - 20, 246, cx + 20, 286], (242, 176, 190))
+    d.text((320, 104), "DOZEN DONUTS", (150, 40, 70), font(64), anchor="mm")
+    out("PrintDonuts", im, .3)
+
+    # Shower curtain with fish on it, because somebody lives here
+    n = 1024
+    im = Image.new("RGB", (n, n), (240, 243, 243))
+    d = ImageDraw.Draw(im)
+    for r in range(8):
+        for c in range(8):
+            fx, fy, way = c * 128 + (r % 2) * 64 + 32, r * 128 + 64, 1 if r % 2 else -1
+            for ox in (0, -n):
+                col = ((60, 130, 150), (226, 128, 84))[(r + c) % 2]
+                d.ellipse([fx + ox - 30, fy - 16, fx + ox + 30, fy + 16], col), d.polygon([(fx + ox - way * 24, fy), (fx + ox - way * 48, fy - 15), (fx + ox - way * 48, fy + 15)], col)
+                d.ellipse([fx + ox + way * 16 - 3, fy - 7, fx + ox + way * 16 + 3, fy - 1], (250, 250, 250))
+    out("FishFabric", im, .4)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for job in (wood, floor, fabric, plaster, quartz, tiles, cardboard, rug, prints, house_surfaces, house_prints):
+    for job in (wood, floor, fabric, plaster, quartz, tiles, cardboard, rug, prints, house_surfaces, house_prints, new_york_surfaces, new_york_prints):
         job()
