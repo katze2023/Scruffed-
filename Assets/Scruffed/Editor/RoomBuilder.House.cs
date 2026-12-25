@@ -8,6 +8,7 @@ using UnityEngine.Rendering;
 /// which tools/art/make_house.py writes together with the models. The plan is drawn at the top of that script.
 public static partial class RoomBuilder
 {
+    const float CeilingHeight = 3f;
     static Chore desk, bed;
     static Dictionary<string, List<Vector3[]>> boxes;
 
@@ -65,11 +66,12 @@ public static partial class RoomBuilder
         AddLight("Cat Room Window Fill", LightType.Point, new Vector3(-0.6f, 1.6f, -8.8f), "D6E6FF", 1.7f, 5f, LightShadows.None);
         AddLight("Study Window Fill", LightType.Point, new Vector3(2.8f, 1.7f, -8.7f), "D6E6FF", 1.6f, 5f, LightShadows.None);
         AddLight("Floor Bounce", LightType.Point, new Vector3(4.6f, 0.35f, -0.4f), "FFC892", 0.9f, 5f, LightShadows.None);
+        AddLight("Fan Light", LightType.Point, new Vector3(-4.1f, 2.4f, 0.3f), "FFD9A8", 1.5f, 6f, LightShadows.Soft);
         AddLight("Television Glow", LightType.Point, new Vector3(-5.6f, 1.0f, 0.2f), "8FC4FF", 0.7f, 3.5f, LightShadows.None);
 
         // Lamps
-        AddLight("Table Light", LightType.Point, new Vector3(3.9f, 1.76f, -1.55f), "FFCF91", 1.6f, 4.5f, LightShadows.Soft);
-        AddLight("Island Light", LightType.Point, new Vector3(3.9f, 1.76f, 1.1f), "FFCF91", 1.5f, 4.5f, LightShadows.None);
+        AddLight("Table Light", LightType.Point, new Vector3(3.9f, 1.78f, -1.55f), "FFCF91", 1.6f, 4.5f, LightShadows.Soft);
+        AddLight("Island Light", LightType.Point, new Vector3(3.7f, 1.9f, 1.1f), "FFCF91", 1.5f, 4.5f, LightShadows.None);
         AddLight("Hall Light", LightType.Point, new Vector3(-3.2f, 2.1f, -4.3f), "FFD9A8", 1.3f, 5f, LightShadows.None);
         AddLight("Hall Light 2", LightType.Point, new Vector3(2.6f, 2.1f, -4.3f), "FFD9A8", 1.3f, 5f, LightShadows.None);
         AddLight("Bedroom Light", LightType.Point, new Vector3(-4.3f, 2.05f, -7.1f), "FFD2A0", 1.5f, 5f, LightShadows.Soft);
@@ -97,7 +99,7 @@ public static partial class RoomBuilder
         RenderSettings.ambientGroundColor = new Color(0.38f, 0.30f, 0.23f);
 
         // Each room gets its own reflections for glass, metal, mirrors and floors
-        AddProbe("Living Room", new Vector3(0f, 1.4f, 0f), new Vector3(13.2f, 3f, 7.1f), 256);
+        AddProbe("Living Room", new Vector3(0f, 1.4f, 0f), new Vector3(13.2f, 3.1f, 7.1f), 256);
         AddProbe("Hall", new Vector3(0f, 1.4f, -4.31f), new Vector3(13.2f, 3f, 1.45f), 128);
         AddProbe("Bedroom", new Vector3(-4.55f, 1.4f, -7.26f), new Vector3(4f, 3f, 4.35f), 128);
         AddProbe("Cat Room", new Vector3(-0.68f, 1.4f, -7.26f), new Vector3(3.7f, 3f, 4.35f), 128);
@@ -124,8 +126,13 @@ public static partial class RoomBuilder
         Transform shell = Group("House", Vector3.zero);
         Model("House", shell, Vector3.zero);
         Model("WindowPanes", shell, Vector3.zero);
+        Model("FireEscape", shell, Vector3.zero);
+        foreach (Renderer r in Model("City", shell, Vector3.zero).GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+        GameObject street = new GameObject("City Ambience");
+        street.AddComponent<AudioSource>().playOnAwake = false;
+        street.AddComponent<CityAmbience>();
         Solid("Floor", shell, new Vector3(0f, -0.1f, -2.95f), new Vector3(13.4f, 0.2f, 13.3f));
-        Solid("Ceiling", shell, new Vector3(0f, 2.9f, -2.95f), new Vector3(13.4f, 0.2f, 13.3f));
+        Solid("Ceiling", shell, new Vector3(0f, CeilingHeight + 0.1f, -2.95f), new Vector3(13.4f, 0.2f, 13.3f));
         foreach (string line in ReadLines("Walls.txt"))
         {
             string[] part = line.Split('|');
@@ -145,57 +152,54 @@ public static partial class RoomBuilder
         BuildBathroom();
     }
 
-    static void Curtains(Transform parent, float x, float z, float spread, float angle)
+    /// "sides" says which curtains hang there: -1 left, 1 right, 0 both.
+    static void Curtains(Transform parent, float x, float z, float spread, float angle, float height, int sides = 0)
     {
         Quaternion turn = Quaternion.Euler(0f, angle, 0f);
         Vector3 middle = new Vector3(x, 0f, z), side = turn * new Vector3(spread, 0f, 0f);
-        Model("CurtainRail", parent, middle + Vector3.up * 2.42f, angle).transform.localScale = new Vector3((spread + 0.3f) / 1.3f, 1f, 1f);
-        Model("Curtain", parent, middle - side + Vector3.up * 0.01f, angle);
-        Model("Curtain", parent, middle + side + Vector3.up * 0.01f, angle + 180f);
+        Model("CurtainRail", parent, middle + Vector3.up * height, angle).transform.localScale = new Vector3((spread + 0.3f) / 1.3f, 1f, 1f);
+        Vector3 size = new Vector3(1f, (height - 0.02f) / 2.4f, 1f);
+        if (sides <= 0) Model("Curtain", parent, middle - side + Vector3.up * 0.01f, angle).transform.localScale = size;
+        if (sides >= 0) Model("Curtain", parent, middle + side + Vector3.up * 0.01f, angle + 180f).transform.localScale = size;
     }
 
     static void Lamp(Transform parent, float x, float z, float size)
     {
-        Model("PendantLamp", parent, new Vector3(x, 2.8f, z)).transform.localScale = Vector3.one * size;
-        Solid("Lamp", parent, new Vector3(x, 2.8f - 0.9f * size, z), new Vector3(0.32f, 0.2f, 0.32f) * size);
+        Model("PendantLamp", parent, new Vector3(x, CeilingHeight, z)).transform.localScale = Vector3.one * size;
+        Solid("Lamp", parent, new Vector3(x, CeilingHeight - 0.9f * size, z), new Vector3(0.32f, 0.2f, 0.32f) * size);
     }
 
     static void BuildLivingRoom()
     {
         Transform room = Group("Living Room", Vector3.zero);
-        Curtains(room, -0.75f, 3.4f, 0.88f, 0f);
-        Curtains(room, -4.5f, 3.4f, 0.88f, 0f);
-        Curtains(room, 6.4f, -0.1f, 1.34f, 90f);
-        Model("Rug", room, new Vector3(-4.55f, 0f, 0.2f));
+        // Loft windows with a radiator underneath, curtains only on the outer sides
+        Curtains(room, -4.5f, 3.4f, 1.12f, 0f, 2.8f, -1);
+        Curtains(room, -0.75f, 3.4f, 1.07f, 0f, 2.8f, 1);
+        Curtains(room, 6.4f, -0.1f, 1.72f, 90f, 2.8f);
+        Furnish("Radiator", room, -4.5f, 0f, 3.39f);
+        Furnish("Radiator", room, -0.75f, 0f, 3.39f);
+
+        // Everything faces the television, which hangs out by the brick wall
+        Model("Rug", room, new Vector3(-4.55f, 0f, 0.35f)).transform.localScale = new Vector3(1.15f, 1f, 1.2f);
         Furnish("TvUnit", room, -6.28f, 0f, 0.2f, -90f);
-        Furnish("Armchair", room, -4.75f, 0f, 2.35f, 195f);
-        Model("FrameHills", room, new Vector3(-3.3f, 1.6f, -3.484f), 180f);
-        Model("FrameWanted", room, new Vector3(-2.6f, 1.6f, -3.484f), 180f);
+        Furnish("Sectional", room, -2.75f, 0f, 0.2f, -90f);
+        Furnish("TrunkTable", room, -4.4f, 0f, 0.35f);
+        Furnish("Recliner", room, -4.75f, 0f, 2.35f, 200f);
+        Furnish("SideTable", room, -2.75f, 0f, 1.86f);
+        BuildBookshelf(new Vector3(-2.62f, 0f, 3.3f), 0f);
+        Model("FrameSkyline", room, new Vector3(-6.47f, 2.05f, 0.2f), -90f);
+        Model("FrameTransit", room, new Vector3(-3.6f, 1.62f, -3.482f), 180f);
+        Model("FrameWanted", room, new Vector3(-2.65f, 1.62f, -3.484f), 180f);
+        Model("CeilingFan", room, new Vector3(-4.1f, CeilingHeight, 0.3f));
+        Model("FanBlades", room, new Vector3(-4.1f, CeilingHeight - 0.285f, 0.3f)).AddComponent<Spin>();
 
-        // Sofa: in the middle of the room, facing the television
-        Transform sofa = Group("Sofa", new Vector3(-2.85f, 0f, 0.2f), -90f);
-        Model("Sofa", sofa, Vector3.zero);
-        Solid("Seat", sofa, new Vector3(0f, 0.27f, 0f), new Vector3(2.1f, 0.3f, 0.85f));
-        Solid("Backrest", sofa, new Vector3(0f, 0.61f, -0.29f), new Vector3(2.1f, 0.4f, 0.27f));
-        Solid("Arm Right", sofa, new Vector3(0.97f, 0.5f, 0f), new Vector3(0.16f, 0.17f, 0.85f));
-        Solid("Arm Left", sofa, new Vector3(-0.97f, 0.5f, 0f), new Vector3(0.16f, 0.17f, 0.85f));
-        Solid("Pillow Right", sofa, new Vector3(0.68f, 0.6f, -0.06f), new Vector3(0.38f, 0.36f, 0.2f));
-        Solid("Pillow Left", sofa, new Vector3(-0.66f, 0.6f, -0.06f), new Vector3(0.38f, 0.36f, 0.2f));
-
-        Transform coffee = Group("Coffee Table", new Vector3(-4.35f, 0f, 0.2f));
-        Model("CoffeeTable", coffee, new Vector3(0f, 0.012f, 0f)).transform.localScale = new Vector3(1f, 0.974f, 1f);
-        Solid("Top", coffee, new Vector3(0f, 0.45f, 0f), new Vector3(0.6f, 0.04f, 1.1f));
-        Solid("Lower Shelf", coffee, new Vector3(0f, 0.18f, 0f), new Vector3(0.46f, 0.03f, 0.92f));
-
-        BuildBookshelf(new Vector3(-2.75f, 0f, 3.3f), 0f);
-
-        // Dining table by the balcony
+        // Dining table by the big window
         Transform table = Group("Dining Table", new Vector3(3.9f, 0f, -1.55f));
         Model("DiningTable", table, Vector3.zero);
         Solid("Top", table, new Vector3(0f, 0.7f, 0f), new Vector3(1.7f, 0.05f, 0.95f));
         for (int i = 0; i < 4; i++)
             Solid("Leg", table, new Vector3(i % 2 == 0 ? -0.77f : 0.77f, 0.3375f, i < 2 ? -0.4f : 0.4f), new Vector3(0.07f, 0.675f, 0.07f));
-        Lamp(room, 3.9f, -1.55f, 1f);
+        Lamp(room, 3.9f, -1.55f, 1.15f);
         BuildChair(new Vector3(3.5f, 0f, -2.5f), 172f);
         BuildChair(new Vector3(4.4f, 0f, -2.5f), 187f);
         BuildChair(new Vector3(3.45f, 0f, -0.6f), 7f);
@@ -228,24 +232,16 @@ public static partial class RoomBuilder
     static void BuildKitchen()
     {
         Transform room = Group("Kitchen", Vector3.zero);
-        Transform counter = Group("Counter", new Vector3(3.97f, 0f, 3.18f));
-        Model("Kitchen", counter, Vector3.zero);
-        Solid("Cabinet", counter, new Vector3(0f, 0.43f, 0f), new Vector3(3.6f, 0.86f, 0.6f));
-        Solid("Countertop", counter, new Vector3(0f, 0.88f, -0.02f), new Vector3(3.7f, 0.04f, 0.64f));
-        Solid("Tap", counter, new Vector3(0.62f, 1.05f, 0.15f), new Vector3(0.05f, 0.3f, 0.16f));
-        Model("WallShelf", counter, new Vector3(0.55f, 1.6f, 0.15f));
-        Solid("Shelf", counter, new Vector3(0.55f, 1.6f, 0.15f), new Vector3(2.4f, 0.04f, 0.3f));
-        Furnish("Hood", room, 2.92f, 1.5f, 3.24f);
-        Furnish("OvenTower", room, 1.81f, 0f, 3.18f);
-        Furnish("Fridge", room, 6.16f, 0f, 3.15f);
+        Furnish("AmericanKitchen", room, 3.35f, 0f, 3.18f);
+        Furnish("Refrigerator", room, 6.0f, 0f, 3.13f);
 
         // The breakfast bar opens the kitchen to the living room
-        Furnish("Island", room, 3.9f, 0f, 1.15f);
-        Furnish("Stool", room, 3.1f, 0f, 0.42f);
-        Furnish("Stool", room, 3.9f, 0f, 0.42f);
-        Furnish("Stool", room, 4.7f, 0f, 0.42f);
-        Lamp(room, 3.35f, 1.1f, 0.85f);
-        Lamp(room, 4.45f, 1.1f, 0.85f);
+        Furnish("Island", room, 3.7f, 0f, 1.15f);
+        Furnish("Stool", room, 2.9f, 0f, 0.42f);
+        Furnish("Stool", room, 3.7f, 0f, 0.42f);
+        Furnish("Stool", room, 4.5f, 0f, 0.42f);
+        Lamp(room, 3.15f, 1.1f, 1f);
+        Lamp(room, 4.25f, 1.1f, 1f);
     }
 
     static void BuildHall()
@@ -256,8 +252,9 @@ public static partial class RoomBuilder
         Model("CoatRack", room, new Vector3(-5.3f, 0f, -3.625f));
         Furnish("ShoeRack", room, -5.3f, 0f, -3.77f);
         Model("Rug", room, new Vector3(0f, 0f, -4.35f)).transform.localScale = new Vector3(1.15f, 1f, 0.42f);
-        Lamp(room, -3.2f, -4.3f, 0.6f);
-        Lamp(room, 2.6f, -4.3f, 0.6f);
+        Furnish("UmbrellaStand", room, -5.55f, 0f, -4.8f);
+        Lamp(room, -3.2f, -4.3f, 0.65f);
+        Lamp(room, 2.6f, -4.3f, 0.65f);
     }
 
     static void BuildBedroom()
@@ -266,10 +263,11 @@ public static partial class RoomBuilder
         Furnish("Bed", room, -5.38f, 0f, -7.4f, -90f);
         Furnish("Nightstand", room, -6.29f, 0f, -6.2f, -90f);
         Furnish("Nightstand", room, -6.29f, 0f, -8.6f, -90f);
-        Furnish("Wardrobe", room, -2.91f, 0f, -7.08f, 90f);
+        Furnish("Closet", room, -2.91f, 0f, -7.08f, 90f);
         Furnish("Dresser", room, -4.4f, 0f, -9.17f, 180f);
         Model("MirrorTall", room, new Vector3(-5.2f, 0.95f, -5.14f));
-        Curtains(room, -4.4f, -9.28f, 0.98f, 180f);
+        Curtains(room, -4.4f, -9.28f, 1.06f, 180f, 2.68f);
+        Furnish("WindowUnit", room, -4.85f, 0.9f, -9.42f, 180f);
         Model("Rug", room, new Vector3(-4.6f, 0f, -7.4f), 90f).transform.localScale = new Vector3(1.05f, 1f, 0.85f);
         Lamp(room, -4.3f, -7.1f, 0.6f);
     }
@@ -306,13 +304,15 @@ public static partial class RoomBuilder
     {
         Transform room = Group("Bathroom", Vector3.zero);
         Furnish("Bathtub", room, 5.55f, 0f, -8.97f);
+        Model("ShowerCurtain", room, new Vector3(5.5f, 0f, -8.53f));
+        Model("ShowerHead", room, new Vector3(6.488f, 1.98f, -8.97f), 90f);
         Furnish("Toilet", room, 6.15f, 0f, -6.75f, 90f);
-        Furnish("Vanity", room, 4.71f, 0f, -7.6f, -90f);
-        Model("MirrorWide", room, new Vector3(4.485f, 1.5f, -7.6f), -90f);
-        Furnish("WashingMachine", room, 6.2f, 0f, -5.6f, 90f);
-        Model("BathMat", room, new Vector3(5.5f, 0f, -8.25f));
-        Model("TowelRail", room, new Vector3(6.48f, 1.3f, -8.25f), 90f);
-        Lamp(room, 5.5f, -7f, 0.5f);
+        Furnish("Vanity", room, 4.72f, 0f, -7.6f, -90f);
+        Furnish("MedicineCabinet", room, 4.56f, 1.55f, -7.6f, -90f);
+        Furnish("LaundryStack", room, 6.15f, 0f, -5.6f, 90f);
+        Model("BathMat", room, new Vector3(5.5f, 0f, -8.2f));
+        Model("TowelRail", room, new Vector3(6.48f, 0.98f, -7.6f), 90f);
+        Lamp(room, 5.5f, -7f, 0.55f);
     }
 
     // ---------- Things to knock over ----------
@@ -348,32 +348,42 @@ public static partial class RoomBuilder
         Prop("WaterJug", "Water jug", new Vector3(4f, 0.725f, -1.55f), new Vector3(0.11f, 0.26f, 0.11f), 0.6f, 20, true, 40f);
         Prop("SaltShaker", "Salt shaker", new Vector3(4.25f, 0.725f, -1.75f), new Vector3(0.044f, 0.1f, 0.044f), 0.12f, 10, false);
 
-        // Kitchen counter (top at 0.90 m), wall shelf (1.62 m) and breakfast bar (0.945 m)
-        Prop("Mug", "Coffee mug", new Vector3(2.38f, 0.9f, 3f), mug, 0.3f, 10, true, 130f);
-        Prop("CookieJar", "Cookie jar", new Vector3(3.5f, 0.9f, 3.15f), new Vector3(0.108f, 0.2f, 0.108f), 0.5f, 15, true);
-        Prop("CerealBox", "Cereal box", new Vector3(3.8f, 0.9f, 3.2f), new Vector3(0.2f, 0.3f, 0.07f), 0.35f, 10, false, -8f);
-        Prop("PillBottle", "Pill bottle", new Vector3(4.12f, 0.9f, 3f), new Vector3(0.054f, 0.12f, 0.054f), 0.15f, 25, false, 190f);
-        Prop("Toaster", "Toaster", new Vector3(5.3f, 0.9f, 3.15f), new Vector3(0.28f, 0.19f, 0.165f), 1.6f, 25, false, -6f);
-        Prop("Vase", "Grandma's vase", new Vector3(4.2f, 1.62f, 3.3f), new Vector3(0.125f, 0.32f, 0.125f), 0.7f, 50, true);
-        Prop("PlateStack", "Stack of plates", new Vector3(4.95f, 1.62f, 3.3f), new Vector3(0.18f, 0.136f, 0.18f), 0.9f, 40, true);
-        Prop("FruitBowl", "Fruit bowl", new Vector3(3.8f, 0.945f, 1.15f), new Vector3(0.25f, 0.12f, 0.25f), 0.8f, 20, true);
-        Prop("WineBottle", "Good wine", new Vector3(4.65f, 0.945f, 1.25f), new Vector3(0.07f, 0.3f, 0.07f), 0.9f, 40, true);
-        Prop("Glass", "Glass", new Vector3(3.15f, 0.945f, 0.95f), glass, 0.2f, 10, true);
+        // Kitchen counter (top at 0.90 m), range (0.952 m), open shelf (1.62 m) and breakfast bar (0.945 m)
+        Prop("CoffeeMaker", "Coffee maker", new Vector3(1.45f, 0.9f, 3.2f), new Vector3(0.2f, 0.365f, 0.27f), 1.7f, 30, true);
+        Prop("Mug", "Coffee mug", new Vector3(1.85f, 0.9f, 3f), mug, 0.3f, 10, true, 130f);
+        Prop("Kettle", "Kettle", new Vector3(2.77f, 0.952f, 3.3f), new Vector3(0.2f, 0.23f, 0.2f), 0.9f, 20, false, 200f);
+        Prop("CookieJar", "Cookie jar", new Vector3(3.12f, 0.9f, 3.15f), new Vector3(0.108f, 0.2f, 0.108f), 0.5f, 15, true);
+        Prop("StandMixer", "Stand mixer", new Vector3(3.48f, 0.9f, 3.17f), new Vector3(0.2f, 0.39f, 0.35f), 3.2f, 45, false, 12f);
+        Prop("CerealBox", "Cereal box", new Vector3(4.68f, 0.9f, 3.2f), new Vector3(0.2f, 0.3f, 0.07f), 0.35f, 10, false, -8f);
+        Prop("PillBottle", "Pill bottle", new Vector3(4.92f, 0.9f, 3f), new Vector3(0.054f, 0.12f, 0.054f), 0.15f, 25, false, 190f);
+        Prop("Toaster", "Toaster", new Vector3(5.24f, 0.9f, 3.15f), new Vector3(0.28f, 0.19f, 0.165f), 1.6f, 25, false, -6f);
+        Prop("Vase", "Grandma's vase", new Vector3(4.3f, 1.62f, 3.3f), new Vector3(0.125f, 0.32f, 0.125f), 0.7f, 50, true);
+        Prop("PlateStack", "Stack of plates", new Vector3(5.05f, 1.62f, 3.3f), new Vector3(0.18f, 0.136f, 0.18f), 0.9f, 40, true);
+        Prop("FruitBowl", "Fruit bowl", new Vector3(3.75f, 0.945f, 1.15f), new Vector3(0.25f, 0.12f, 0.25f), 0.8f, 20, true);
+        Prop("WineBottle", "Good wine", new Vector3(4.5f, 0.945f, 1.25f), new Vector3(0.07f, 0.3f, 0.07f), 0.9f, 40, true);
+        Prop("DonutBox", "Dozen donuts", new Vector3(3.05f, 0.945f, 1.2f), new Vector3(0.36f, 0.082f, 0.225f), 0.7f, 25, false, 14f);
+        Prop("CoffeeToGo", "Eight dollar latte", new Vector3(3.35f, 0.945f, 0.92f), new Vector3(0.076f, 0.134f, 0.076f), 0.3f, 20, false);
 
-        // Living room
-        Prop("Remote", "TV remote", new Vector3(-4.35f, 0.47f, 0f), new Vector3(0.048f, 0.022f, 0.168f), 0.12f, 10, false, 24f);
-        Prop("TeaGlass", "Tea glass", new Vector3(-4.25f, 0.47f, 0.5f), new Vector3(0.072f, 0.11f, 0.072f), 0.18f, 10, true);
-        Prop("PhotoFrame", "Family photo", new Vector3(-6.22f, 0.47f, 0.98f), frame, 0.3f, 15, false, -100f);
+        // Living room: trunk (0.42 m), side table (0.595 m) and television stand (0.47 m)
+        Prop("PizzaBox", "Pizza box", new Vector3(-4.42f, 0.42f, 0.62f), new Vector3(0.41f, 0.043f, 0.41f), 0.5f, 20, false, 9f);
+        Prop("TakeoutBox", "Takeout", new Vector3(-4.22f, 0.42f, 0.2f), new Vector3(0.095f, 0.14f, 0.08f), 0.3f, 15, false, 60f);
+        Prop("TakeoutBox", "Takeout", new Vector3(-4.3f, 0.42f, 0.06f), new Vector3(0.095f, 0.14f, 0.08f), 0.3f, 15, false, 100f);
+        Prop("Remote", "TV remote", new Vector3(-4.58f, 0.42f, 0.18f), new Vector3(0.048f, 0.022f, 0.168f), 0.12f, 10, false, 24f);
+        Prop("Popcorn", "Popcorn", new Vector3(-4.52f, 0.42f, -0.06f), new Vector3(0.2f, 0.125f, 0.2f), 0.4f, 20, true);
+        Prop("TableLamp", "Reading lamp", new Vector3(-2.75f, 0.595f, 1.86f), lamp, 0.8f, 25, true);
+        Prop("SnowGlobe", "Snow globe", new Vector3(-6.22f, 0.47f, 0.95f), new Vector3(0.09f, 0.112f, 0.09f), 0.5f, 30, true);
+        Prop("PhotoFrame", "Family photo", new Vector3(-6.22f, 0.47f, 0.72f), frame, 0.3f, 15, false, -100f);
         Prop("TreatJar", "Treat jar", new Vector3(-6.22f, 0.47f, -0.62f), new Vector3(0.094f, 0.142f, 0.094f), 0.4f, 35, true);
-        Prop("FloorLamp", "Floor lamp", new Vector3(-5.75f, 0f, 2.75f), new Vector3(0.27f, 1.58f, 0.27f), 2.2f, 30, false);
-        Prop("BigPlant", "Big plant", new Vector3(-6.12f, 0f, 3.1f), new Vector3(0.34f, 0.9f, 0.34f), 5f, 35, false);
-        Prop("BigPlant", "Big plant", new Vector3(6.1f, 0f, 1.95f), new Vector3(0.34f, 0.9f, 0.34f), 5f, 35, false, 70f);
+        Prop("SodaCans", "Tower of soda", new Vector3(-6.22f, 0.47f, -0.36f), new Vector3(0.2f, 0.366f, 0.066f), 0.7f, 30, false, -90f);
+        Prop("FloorLamp", "Floor lamp", new Vector3(-5.72f, 0f, 2.65f), new Vector3(0.27f, 1.58f, 0.27f), 2.2f, 30, false);
+        Prop("BigPlant", "Big plant", new Vector3(-6.15f, 0f, 3.0f), new Vector3(0.34f, 0.9f, 0.34f), 5f, 35, false);
+        Prop("BigPlant", "Big plant", new Vector3(6.05f, 0f, 2.18f), new Vector3(0.34f, 0.9f, 0.34f), 5f, 35, false, 70f);
 
         // Bookshelf (shelf tops at 0.12, 0.86 and 1.60 m)
         string[] books = { "BookRed", "BookGreen", "BookMustard", "BookNavy" };
-        for (int i = 0; i < 4; i++) Prop(books[i], "Book", new Vector3(-3.25f + i * 0.07f, 0.86f, 3.28f), book, 0.4f, 5, false);
-        Prop("PottedPlant", "Potted plant", new Vector3(-2.35f, 0.86f, 3.27f), new Vector3(0.145f, 0.17f, 0.145f), 0.8f, 20, true);
-        Prop("Trophy", "First place trophy", new Vector3(-2.75f, 1.6f, 3.28f), new Vector3(0.1f, 0.28f, 0.1f), 0.6f, 30, false);
+        for (int i = 0; i < 4; i++) Prop(books[i], "Book", new Vector3(-3.12f + i * 0.07f, 0.86f, 3.28f), book, 0.4f, 5, false);
+        Prop("PottedPlant", "Potted plant", new Vector3(-2.22f, 0.86f, 3.27f), new Vector3(0.145f, 0.17f, 0.145f), 0.8f, 20, true);
+        Prop("Trophy", "First place trophy", new Vector3(-2.62f, 1.6f, 3.28f), new Vector3(0.1f, 0.28f, 0.1f), 0.6f, 30, false);
 
         // Delivery boxes nobody has opened
         Prop("BoxLarge", "Delivery box", new Vector3(5.85f, 0f, -2.85f), new Vector3(0.5f, 0.402f, 0.5f), 1.5f, 10, false, 5f);
@@ -404,15 +414,16 @@ public static partial class RoomBuilder
         Prop("PottedPlant", "Potted plant", new Vector3(1.45f, 0.86f, -5.6f), new Vector3(0.145f, 0.17f, 0.145f), 0.8f, 20, true);
         Prop("PhotoFrame", "Cat photo", new Vector3(1.45f, 1.6f, -5.95f), frame, 0.3f, 15, false, -85f);
 
-        // Bathroom: washbasin (0.825 m) and washing machine (0.855 m)
+        // Bathroom: washbasin (0.825 m) and toilet tank (0.87 m)
         Prop("ToothbrushCup", "Toothbrush cup", new Vector3(4.62f, 0.825f, -7.9f), new Vector3(0.072f, 0.16f, 0.072f), 0.25f, 15, true);
         Prop("SoapPump", "Soap", new Vector3(4.62f, 0.825f, -7.3f), new Vector3(0.068f, 0.2f, 0.068f), 0.4f, 10, false, -90f);
-        Prop("ToiletRolls", "Toilet paper tower", new Vector3(6.22f, 0.855f, -5.46f), new Vector3(0.11f, 0.302f, 0.11f), 0.3f, 25, false);
-        Prop("Shampoo", "Shampoo", new Vector3(6.15f, 0.855f, -5.75f), new Vector3(0.068f, 0.19f, 0.068f), 0.4f, 10, false);
+        Prop("ToiletRolls", "Toilet paper tower", new Vector3(6.39f, 0.87f, -6.66f), new Vector3(0.11f, 0.302f, 0.11f), 0.3f, 25, false);
+        Prop("Shampoo", "Shampoo", new Vector3(6.39f, 0.87f, -6.87f), new Vector3(0.068f, 0.19f, 0.068f), 0.4f, 10, false);
 
         // Cat toys roll away instead of falling over
         Toy("YarnBall", "Yarn ball", new Vector3(-0.1f, 0f, -6.25f), 0.055f);
         Toy("YarnBall", "Yarn ball", new Vector3(-1.5f, 0f, -7.9f), 0.055f);
+        Toy("Baseball", "Baseball", new Vector3(-3.4f, 0f, -1.9f), 0.0365f);
         Toy("ToyMouse", "Toy mouse", new Vector3(-1.1f, 0f, -6.0f), 0f);
         Toy("ToyMouse", "Toy mouse", new Vector3(0.25f, 0f, -8.15f), 0f);
     }
@@ -459,16 +470,16 @@ public static partial class RoomBuilder
         {
             desk,
             bed,
-            Seat(AddChore(p, "Watch television", -3.62f, 1.55f, 180f, Chore.Pose.Sit, "Is this channel only fish?", "Finally. Peace and quiet."), -2.98f, 0.62f, -90f, 0.43f),
-            AddChore(p, "Cook", 2.92f, 2.5f, 0f, Chore.Pose.Stand, "Smells fine. Probably.", "Did I feed the cat?"),
-            AddChore(p, "Chop vegetables", 3.9f, 2.0f, 180f, Chore.Pose.Stand, "Nobody touch the fruit bowl."),
-            AddChore(p, "Raid the fridge", 6.0f, 2.45f, 0f, Chore.Pose.Stand, "Just looking."),
+            Seat(AddChore(p, "Watch the game", -3.6f, 1.75f, 180f, Chore.Pose.Sit, "Is this channel only fish?", "Finally. Peace and quiet.", "Forty eight hundred a month and I can hear his TV."), -2.92f, 1.05f, -90f, 0.47f),
+            AddChore(p, "Cook", 2.58f, 2.45f, 0f, Chore.Pose.Stand, "Smells fine. Probably.", "Or I could just order in."),
+            AddChore(p, "Make a sandwich", 3.7f, 2.0f, 180f, Chore.Pose.Stand, "Nobody touch the donuts."),
+            AddChore(p, "Raid the fridge", 6.0f, 2.4f, 0f, Chore.Pose.Stand, "Just looking."),
             AddChore(p, "Look for a shirt", -3.55f, -7.1f, 90f, Chore.Pose.Stand, "Why is everything covered in hair?"),
             AddChore(p, "Brush teeth", 5.25f, -7.6f, -90f, Chore.Pose.Stand, "It is too quiet."),
             AddChore(p, "Do the laundry", 5.5f, -5.62f, 90f, Chore.Pose.Crouch, "Laundry. Always laundry."),
             AddChore(p, "Clean the litter box", -1.98f, -8.35f, 180f, Chore.Pose.Crouch, "How? You are so small."),
             AddChore(p, "Look for a book", 2.1f, -5.95f, -90f, Chore.Pose.Stand, "I had four of these."),
-            AddChore(p, "Look out of the window", -0.75f, 2.9f, 0f, Chore.Pose.Stand, "Nice day to stay in."),
+            AddChore(p, "Look out of the window", -0.75f, 2.85f, 0f, Chore.Pose.Stand, "Someone is moving a couch down there.", "The super said he would fix that radiator."),
         };
     }
 
@@ -483,21 +494,20 @@ public static partial class RoomBuilder
     static void PlaceHidingSpots()
     {
         Transform p = Group("Hiding Spots", Vector3.zero);
-        HidingPlace(p, "Behind the window curtain, left", -1.63f, 0f, 3.3f, 0.38f);
-        HidingPlace(p, "Behind the window curtain, right", 0.13f, 0f, 3.3f, 0.38f);
-        HidingPlace(p, "Behind the reading curtain, left", -5.38f, 0f, 3.3f, 0.36f);
-        HidingPlace(p, "Behind the reading curtain, right", -3.72f, 0f, 3.3f, 0.3f);
-        HidingPlace(p, "Behind the balcony curtain, dining side", 6.28f, 0f, -1.44f, 0.4f);
-        HidingPlace(p, "Behind the balcony curtain, kitchen side", 6.28f, 0f, 1.24f, 0.4f);
+        HidingPlace(p, "Behind the kitchen side curtain", 0.32f, 0f, 3.3f, 0.36f);
+        HidingPlace(p, "Behind the corner curtain", -5.62f, 0f, 3.3f, 0.36f);
+        HidingPlace(p, "Behind the recliner", -4.55f, 0f, 3.02f, 0.3f);
+        HidingPlace(p, "Behind the big window curtain, dining side", 6.28f, 0f, -1.82f, 0.38f);
+        HidingPlace(p, "Behind the big window curtain, kitchen side", 6.28f, 0f, 1.62f, 0.38f);
         HidingPlace(p, "Behind the delivery boxes", 6.25f, 0f, -3.25f, 0.4f);
         HidingPlace(p, "Under the bed", -5.4f, 0f, -7.4f, 0.8f);
-        HidingPlace(p, "Behind the bedroom curtain", -5.38f, 0f, -9.18f, 0.34f);
+        HidingPlace(p, "Behind the bedroom curtain", -5.46f, 0f, -9.18f, 0.34f);
         HidingPlace(p, "Behind the study door", 4.24f, 0f, -5.55f, 0.35f);
         HidingPlace(p, "In the tunnel", -0.7f, 0f, -7.05f, 0.35f);
         HidingPlace(p, "In the Catstle", -0.95f, 0f, -8.68f, 0.26f);
         HidingPlace(p, "In the Catstle tower", -0.95f, 0.58f, -8.68f, 0.26f);
         HidingPlace(p, "Under the desk", 3.0f, 0f, -9.1f, 0.35f);
-        HidingPlace(p, "In the bathtub", 5.55f, 0.42f, -8.97f, 0.7f);
+        HidingPlace(p, "Behind the shower curtain", 5.55f, 0.42f, -8.97f, 0.7f);
     }
 
     static void Climbable(Transform parent, string name, float x, float y, float z, float angle, float width, float height, bool curtain)
@@ -516,13 +526,12 @@ public static partial class RoomBuilder
     {
         Transform p = Group("Climbing", Vector3.zero);
         Climbable(p, "Sisal wall", -2.42f, 0.12f, -7.85f, -90f, 0.66f, 2.0f, false);
-        Climbable(p, "Curtain", -1.63f, 0f, 3.36f, 0f, 0.46f, 2.35f, true);
-        Climbable(p, "Curtain", 0.13f, 0f, 3.36f, 0f, 0.46f, 2.35f, true);
-        Climbable(p, "Curtain", -5.38f, 0f, 3.36f, 0f, 0.46f, 2.35f, true);
-        Climbable(p, "Curtain", -3.62f, 0f, 3.36f, 0f, 0.46f, 2.35f, true);
-        Climbable(p, "Curtain", 6.36f, 0f, -1.44f, 90f, 0.46f, 2.35f, true);
-        Climbable(p, "Curtain", 6.36f, 0f, 1.24f, 90f, 0.46f, 2.35f, true);
-        Climbable(p, "Curtain", -5.38f, 0f, -9.24f, 180f, 0.46f, 2.35f, true);
-        Climbable(p, "Curtain", -3.42f, 0f, -9.24f, 180f, 0.46f, 2.35f, true);
+        Climbable(p, "Curtain", -5.62f, 0f, 3.36f, 0f, 0.46f, 2.7f, true);
+        Climbable(p, "Curtain", 0.32f, 0f, 3.36f, 0f, 0.46f, 2.7f, true);
+        Climbable(p, "Curtain", 6.36f, 0f, -1.82f, 90f, 0.46f, 2.7f, true);
+        Climbable(p, "Curtain", 6.36f, 0f, 1.62f, 90f, 0.46f, 2.7f, true);
+        Climbable(p, "Curtain", -5.46f, 0f, -9.24f, 180f, 0.46f, 2.6f, true);
+        Climbable(p, "Curtain", -3.34f, 0f, -9.24f, 180f, 0.46f, 2.6f, true);
+        Climbable(p, "Shower curtain", 5.05f, 0.15f, -8.5f, 180f, 0.9f, 1.85f, true);
     }
 }

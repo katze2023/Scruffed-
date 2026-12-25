@@ -165,16 +165,15 @@ public static partial class RoomBuilder
         Surface("FloorOak", "FFFFFF", 1f, "FloorOak", 0.8f);
         Surface("Walnut", "9A6A48", 0.9f, "Wood", 0.5f);
         Surface("Oak", "E0B88C", 0.85f, "Wood", 0.5f);
-        Surface("Wall", "E9E2D4", 1f, "Plaster", 0.35f);
+        Surface("Wall", "EFEBE2", 1f, "Plaster", 0.35f);
         Surface("Ceiling", "F4F1EA", 0.7f, "Plaster", 0.3f);
         Surface("WhitePaint", "F1EEE7", 0.55f);
         Surface("Tiles", "FFFFFF", 1f, "Tiles", 0.7f);
         Surface("Quartz", "FFFFFF", 1f, "Quartz");
-        Surface("Cabinet", "3F5A5C", 0.48f);
+        Surface("Cabinet", "24344D", 0.48f);
         Surface("Rug", "FFFFFF", 1f, "Rug", 1f);
         Surface("RugEdge", "2A1512", 0.05f);
         Surface("Fringe", "D9CBAC", 0.05f);
-        Surface("Sofa", "5B7F80", 1f, "Fabric", 1f);
         Surface("Cushion", "D9A24A", 1f, "Fabric", 1f);
         Surface("CushionDark", "E6DECF", 1f, "Fabric", 1f);
         Surface("Curtain", "F2EADB", 1f, "Fabric", 0.6f);
@@ -214,7 +213,6 @@ public static partial class RoomBuilder
         MakeTransparent(Surface("Glass", "DCECEF", 0.96f), 0.14f);
         MakeTransparent(Surface("WindowGlass", "E4F0F4", 0.97f), 0.06f);
         MakeTransparent(Surface("Water", "BFDDE4", 0.95f), 0.22f);
-        MakeTransparent(Surface("Tea", "A33A0C", 0.93f), 0.8f);
         MakeTransparent(Surface("AmberPlastic", "C96A12", 0.85f), 0.72f);
         MakeGlow(Surface("Bulb", "FFE2B0", 0.5f), 6f);
 
@@ -222,8 +220,6 @@ public static partial class RoomBuilder
         Surface("WallBed", "C9CDC4", 1f, "Plaster", 0.35f);
         Surface("WallCat", "E6CFC0", 1f, "Plaster", 0.35f);
         Surface("WallStudy", "8FA3A0", 1f, "Plaster", 0.35f);
-        Surface("BathTile", "FFFFFF", 1f, "BathTile", 0.6f);
-        Surface("BathFloor", "FFFFFF", 1f, "BathFloor", 0.6f);
         Surface("PlayMat", "FFFFFF", 1f, "PlayMat", 0.5f);
         Surface("Cork", "FFFFFF", 1f, "Cork");
         Surface("GlobeMap", "FFFFFF", 1f, "GlobeMap");
@@ -235,7 +231,6 @@ public static partial class RoomBuilder
         MakeGlow(Surface("ClockGlow", "7FE0D0", 0.6f), 2.2f);
         Surface("Linen", "B9AE9C", 1f, "Fabric", 0.8f);
         Surface("Duvet", "E9E6DF", 1f, "Fabric", 0.4f);
-        Surface("ArmchairFabric", "B5653F", 1f, "Fabric", 0.9f);
         Surface("OfficeMesh", "2B2D31", 1f, "Fabric", 0.8f);
         Surface("Sisal", "C9A673", 1f, "Fabric", 1.4f);
         Surface("Rope", "CDAE7E", 1f, "Fabric", 1.2f);
@@ -247,6 +242,35 @@ public static partial class RoomBuilder
         Surface("Porcelain", "F5F4F0", 0.92f);
         Surface("Mirror", "E8ECEE", 0.99f, null, 0f, 1f);
         Surface("LampLinen", "F0E2C6", 0.2f);
+
+        // New York
+        Surface("Brick", "FFFFFF", 1f, "Brick", 0.9f);
+        Surface("WallBath", "B9CBD0", 1f, "Plaster", 0.35f);
+        Surface("HexFloor", "FFFFFF", 1f, "HexFloor", 0.5f);
+        Surface("DoorPaint", "2E3B36", 0.5f);
+        Surface("RustyBlack", "26211F", 0.25f, null, 0f, 0.3f);
+        Surface("FacadeRed", "FFFFFF", 0.6f, "FacadeRed");
+        Surface("FacadeTan", "FFFFFF", 0.6f, "FacadeTan");
+        Surface("FacadeGlass", "FFFFFF", 0.8f, "FacadeGlass");
+        Surface("SkylineMid", "8D9BB0", 0.1f);
+        Surface("SkylineFar", "AEBBCB", 0.1f);
+        Surface("Cornice", "8A8175", 0.1f);
+        Surface("Asphalt", "3B3C3F", 0.1f);
+        Surface("WaterTower", "7A5A40", 0.4f, "Wood", 0.5f);
+        Surface("TaxiYellow", "F2B21B", 0.7f);
+        Surface("CabinetWhite", "F1EEE6", 0.55f);
+        Surface("ButcherBlock", "C98F56", 0.9f, "Wood", 0.4f);
+        Surface("SectionalFabric", "A9A59C", 1f, "Fabric", 0.9f);
+        Surface("Plaid", "FFFFFF", 1f, "Plaid", 0.8f);
+        Surface("Leather", "7A4526", 1f, "Leather", 0.8f);
+        Surface("RadiatorPaint", "C9C6BD", 0.55f, null, 0f, 0.2f);
+        Surface("FishFabric", "FFFFFF", 1f, "FishFabric");
+        Surface("PaperBrown", "B98A58", 0.1f);
+        Surface("Popcorn", "FBEFC6", 0.1f);
+        Surface("PrintTransit", "FFFFFF", 1f, "PrintTransit");
+        Surface("PrintSkyline", "FFFFFF", 1f, "PrintSkyline");
+        Surface("PrintPizza", "FFFFFF", 1f, "PrintPizza");
+        Surface("PrintDonuts", "FFFFFF", 1f, "PrintDonuts");
         MakeTransparent(Surface("WineGlass", "1D3A22", 0.94f), 0.88f);
     }
 
@@ -388,7 +412,7 @@ public static partial class RoomBuilder
         cam.tag = "MainCamera";
         Camera c = cam.AddComponent<Camera>();
         c.nearClipPlane = 0.03f;
-        c.farClipPlane = 60f;
+        c.farClipPlane = 450f;
         c.fieldOfView = 55f;
         c.clearFlags = CameraClearFlags.Skybox;
         cam.AddComponent<AudioListener>();

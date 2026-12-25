@@ -26,8 +26,8 @@ import make_american
 from make_models import OUT, TILE, Model, curve, leaf, rnd, rot, vessel
 
 DATA = OUT.parent / "Data"
-TILE.update({"Linen": 0.2, "Duvet": 0.24, "Sisal": 0.12, "Rope": 0.05, "Towel": 0.12, "BathTile": 1.2, "BathFloor": 1.6, "PlayMat": 0.5,
-             "ArmchairFabric": 0.2, "FeltPink": 0.1, "FeltTeal": 0.1, "FeltYellow": 0.1, "Wicker": 0.1, "Brick": 0.9, "HexFloor": 0.75, "FacadeRed": 9, "FacadeTan": 9, "FacadeGlass": 9, "Leather": 0.7, "Plaid": 0.6, "WallBath": 1.6, "WallCat": 1.6, "WallBed": 1.6, "WallStudy": 1.6})
+TILE.update({"Linen": 0.2, "Duvet": 0.24, "Sisal": 0.12, "Rope": 0.05, "Towel": 0.12, "PlayMat": 0.5,
+             "FeltPink": 0.1, "FeltTeal": 0.1, "FeltYellow": 0.1, "Wicker": 0.1, "Brick": 0.9, "HexFloor": 0.75, "FacadeRed": 9, "FacadeTan": 9, "FacadeGlass": 9, "Leather": 0.7, "Plaid": 0.6, "WallBath": 1.6, "WallCat": 1.6, "WallBed": 1.6, "WallStudy": 1.6})
 solids, walls = [], []
 
 
@@ -322,7 +322,7 @@ def city():
 
     kinds = ("FacadeRed", "FacadeTan", "FacadeRed", "FacadeTan", "FacadeGlass")
     # Three sides have windows: north (+z), south (-z) and east (+x)
-    for near, far, depth, lo, hi in ((21, 0, 15, -9, 12), (54, 1, 18, 9, 36)):
+    for near, far, depth, lo, hi in ((21, 0, 15, -15, 0), (54, 1, 18, -9, 15)):
         for side in ("north", "south", "east"):
             p = -60 - 15 * far
             while p < 60 + 15 * far:
@@ -335,9 +335,9 @@ def city():
                     building(p, p + w, -9 - near - depth, -9 - near, top, mat)
                 elif not (p + w > 18 or p < -30) or far:
                     building(near, near + depth, p, p + w, top, mat)
-                p += w + (0 if r.random() < .8 else 3)
+                p += w + (0 if r.random() < .7 else 3 * r.randint(1, 3))
     # Hazy towers in the distance
-    for i in range(110):
+    for i in range(150):
         a = r.uniform(-.62, math.pi + .62)
         d = r.uniform(110, 190)
         x, z, w, top = d * math.sin(a), d * math.cos(a), r.uniform(8, 17), r.uniform(18, 78)

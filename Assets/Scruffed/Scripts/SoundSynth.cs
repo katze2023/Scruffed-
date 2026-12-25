@@ -87,6 +87,50 @@ public static class SoundSynth
         return NormalizePeak(data, 0.7f);
     }
 
+    /// Ten seconds of far-off traffic that loops without a seam.
+    public static float[] Traffic()
+    {
+        int n = 10 * SampleRate, fade = SampleRate;
+        float[] raw = new float[n + fade], data = new float[n];
+        Random r = new Random(11);
+        double low = 0.0, lower = 0.0;
+        for (int i = 0; i < raw.Length; i++)
+        {
+            double s = (double)i / SampleRate;
+            double swell = 0.7 + 0.3 * Math.Sin(2 * Math.PI * s / 10.0 * 3) * Math.Sin(2 * Math.PI * s / 10.0);
+            low += ((r.NextDouble() * 2 - 1) - low) * 0.035;
+            lower += (low - lower) * 0.02;
+            raw[i] = (float)((lower * 6 + low * 0.5) * swell);
+        }
+        for (int i = 0; i < n; i++)
+        {
+            // Blend the overhang into the start so the end runs into the beginning.
+            float t = i < fade ? (float)i / fade : 1f;
+            data[i] = raw[i] * t + (i < fade ? raw[n + i] * (1f - t) : 0f);
+        }
+        float max = 0.0001f;
+        for (int i = 0; i < n; i++) max = Math.Max(max, Math.Abs(data[i]));
+        for (int i = 0; i < n; i++) data[i] *= 0.7f / max;
+        return data;
+    }
+
+    /// Someone's horn, several blocks away.
+    public static float[] Horn()
+    {
+        int n = (int)(0.9 * SampleRate);
+        float[] data = new float[n];
+        double soft = 0.0;
+        for (int i = 0; i < n; i++)
+        {
+            double s = (double)i / SampleRate, x = 0.0;
+            for (int k = 1; k <= 6; k++) x += (Math.Sin(2 * Math.PI * 392 * k * s) + Math.Sin(2 * Math.PI * 494 * k * s)) / k;
+            double envelope = Smooth(0, 1, s / 0.03) * Smooth(1, 0, (s - 0.35) / 0.5) * (s < 0.35 ? 1.0 : 0.5);
+            soft += (x * envelope - soft) * 0.08;
+            data[i] = (float)soft;
+        }
+        return NormalizePeak(data, 0.6f);
+    }
+
     static float[] NormalizePeak(float[] data, float peak)
     {
         float max = 0.0001f;

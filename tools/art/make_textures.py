@@ -253,19 +253,6 @@ def house_surfaces():
     n = 1024
     y, x = np.mgrid[0:n, 0:n].astype(np.float32)
 
-    def grid(size, gap, seed, tile, grout):
-        fx, fy = x % size, y % size
-        d = np.minimum(np.minimum(fx, size - 1 - fx), np.minimum(fy, size - 1 - fy))
-        body = np.clip((d - gap) / 4, 0, 1)
-        k = n // size
-        vary = np.random.default_rng(seed).uniform(-1, 1, (k, k))[(y // size).astype(int), (x // size).astype(int)]
-        rgb = mix(grout, tile, body) * (1 + .05 * vary[..., None] * body[..., None]) * (.96 + .08 * fractal(n, 7, seed)[..., None])
-        return rgb, body
-
-    rgb, body = grid(256, 2, 21, (.80, .85, .84), (.62, .63, .62))
-    save("BathTile", rgb, .25 + .62 * body, body * 2 + .5 * noise(n, 8, seed=22) * body, 1.2)
-    rgb, body = grid(128, 2, 23, (.30, .33, .35), (.52, .52, .50))
-    save("BathFloor", rgb, .2 + .5 * body, body * 1.6 + .3 * noise(n, 120, seed=24), 1.2)
     # Interlocking foam mat: a wavy seam around each half-metre square
     wave = 13 * np.sin(x / n * 2 * np.pi * 8), 13 * np.sin(y / n * 2 * np.pi * 8)
     seam = np.minimum(np.abs((y + wave[0] + n / 2) % n - n / 2), np.abs((x + wave[1] + n / 2) % n - n / 2))

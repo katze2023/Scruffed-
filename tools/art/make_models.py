@@ -423,15 +423,6 @@ def props():
             m.box((c * 0.0125, 0.0215, 0.055 - r * 0.0145), (0.0085, 0.004, 0.0085), "RedPlastic" if (r, c) == (0, -1) else "Rubber", 0.0015)
     m.export()
 
-    # A Turkish tea glass on its saucer
-    m = Model("TeaGlass")
-    out = curve([(0.018, 0.012), (0.022, 0.016), (0.0245, 0.032), (0.0185, 0.064), (0.0205, 0.088), (0.0265, 0.108)])
-    vessel(m, out, 0.0016, "Glass", 0.017, 40)
-    m.lathe([(0, 0.018), (0.019, 0.018)] + [(r - 0.0025, y) for r, y in out if 0.021 < y < 0.09] + [(0, 0.09)], "Tea", steps=40)
-    m.lathe([(0, 0), (0.022, 0), (0.026, 0.003), (0.041, 0.0105), (0.0415, 0.0125), (0.026, 0.0065), (0.02, 0.0095), (0, 0.0095)], "CeramicWhite", steps=48)
-    m.lathe([(0.0385, 0.0112), (0.0405, 0.0125), (0.0385, 0.0122)], "CeramicRed", steps=48)
-    m.export()
-
     for c in ("Red", "Green", "Mustard", "Navy"):
         m = Model(f"Book{c}")
         book(m, (0, 0, 0), 0.045, 0.26, 0.18, f"Book{c}")

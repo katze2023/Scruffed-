@@ -17,7 +17,7 @@ class P{ static string F(Vector3 v){return v.x.ToString("R")+" "+v.y.ToString("R
    // using the furniture
    Action<string,string,bool> use=(n,name,typing)=>{ Chore c=null; foreach(var g in GameObject.all)if(g.name==name)c=g.GetComponent<Chore>(); own.transform.position=c.Settles?c.seat:c.transform.position; own.transform.rotation=Quaternion.Euler(0,c.Settles?c.seatAngle:c.transform.eulerAngles.y,0); own.Sit=c.pose==Chore.Pose.Sit?1:0; own.Lie=c.pose==Chore.Pose.Lie?1:0; own.SeatHeight=c.seatHeight; own.Crouching=c.pose==Chore.Pose.Crouch; og(90,0,0,-1,false,typing,0,c.pose==Chore.Pose.Lie?0:12); dump(n); };
    Action<float,float,float,float> put=(x,y,z,a)=>{ rig.transform.position=new Vector3(x,y,z); rig.transform.rotation=Quaternion.Euler(0,a,0); };
-   put(-4.3f,.485f,.1f,-90); rig.Rest=true; cg(150,0); use("sofa","Watch television",false);
+   put(-4.3f,.485f,.1f,-90); rig.Rest=true; cg(150,0); use("sofa","Watch the game",false);
    put(-5.4f,.76f,-6.9f,60); cg(20,0); use("sleep","Sleep",false);
    rig.Rest=false; put(2.2f,.77f,-8.95f,60); cg(60,0); use("desk","Work at the desk",true);
    rig.Rest=true; put(-.6f,.8f,-9.2f,20); cg(150,0); use("litter","Clean the litter box",true);
