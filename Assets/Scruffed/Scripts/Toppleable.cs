@@ -42,7 +42,7 @@ public class Toppleable : MonoBehaviour
     {
         if (counted) return;
         counted = true;
-        if (GameManager.Instance != null) GameManager.Instance.OnToppled(displayName + " " + verb + "!", points);
+        if (GameManager.Instance != null) GameManager.Instance.OnToppled(displayName, verb, points, transform.position);
     }
 
     void Break()

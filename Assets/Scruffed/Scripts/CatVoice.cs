@@ -55,6 +55,6 @@ public class CatVoice : MonoBehaviour
         if (e.z <= 0f) return;
         if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         style.fontSize = Mathf.RoundToInt(Screen.height / 1080f * (34 + insistence * 14));
-        GameManager.ShadowLabel(new Rect(e.x - 500f, Screen.height - e.y - 60f, 1000f, 120f), MeowTexts[insistence], style, Color.white);
+        Hud.Label(new Rect(e.x - 500f, Screen.height - e.y - 60f, 1000f, 120f), MeowTexts[insistence], style, Color.white);
     }
 }

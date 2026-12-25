@@ -12,6 +12,7 @@ public static class RoomBuilder
     const string Root = "Assets/Scruffed";
     const string ScenePath = Root + "/Scenes/CatRoom.unity";
     static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
+    static readonly List<Vector4> mapShapes = new List<Vector4>();
 
     [MenuItem("Scruffed/Build Room")]
     public static void Build()
@@ -29,14 +30,16 @@ public static class RoomBuilder
         Directory.CreateDirectory(Root + "/Materials");
         AssetDatabase.Refresh();
         materials.Clear();
+        mapShapes.Clear();
 
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         MixPaints();
         BuildLighting();
         BuildRoom();
         PlaceProps();
-        BuildCat(new Vector3(0f, 0.03f, -1.6f));
-        new GameObject("GameManager").AddComponent<GameManager>();
+        CatController cat = BuildCat(new Vector3(0f, 0.03f, -1.6f));
+        OwnerBrain owner = BuildOwner(new Vector3(1.0f, 0.03f, 2.3f), cat);
+        BuildGame(cat, owner);
 
         AssetDatabase.SaveAssets();
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -243,6 +246,11 @@ public static class RoomBuilder
         o.transform.localPosition = position;
         o.AddComponent<BoxCollider>().size = size;
         o.isStatic = true;
+
+        // Furniture big enough to matter also goes on the map.
+        Vector3 across = o.transform.rotation * new Vector3(size.x, 0f, 0f), along = o.transform.rotation * new Vector3(0f, 0f, size.z);
+        float width = Mathf.Abs(across.x) + Mathf.Abs(along.x), depth = Mathf.Abs(across.z) + Mathf.Abs(along.z);
+        if (width * depth > 0.12f && width < 9f && depth < 6.9f) mapShapes.Add(new Vector4(o.transform.position.x, o.transform.position.z, width, depth));
     }
 
     static Transform Group(string name, Vector3 position, float angle = 0f)
@@ -488,7 +496,7 @@ public static class RoomBuilder
         Surface("CatWhisker", "F4F2EE", 0.4f);
     }
 
-    static void BuildCat(Vector3 position)
+    static CatController BuildCat(Vector3 position)
     {
         MixFur();
 
@@ -534,6 +542,106 @@ public static class RoomBuilder
         cam.AddComponent<CatCamera>().target = cat.transform;
         controller.cameraTransform = cam.transform;
         ApplyLook(cam);
+        return controller;
+    }
+
+    // ---------- Owner ----------
+
+    static OwnerBrain BuildOwner(Vector3 position, CatController cat)
+    {
+        Surface("OwnerSkin", "FFFFFF", 1f, "OwnerSkin");
+        Surface("OwnerEye", "FFFFFF", 0.93f).mainTexture = LoadTexture("OwnerEye", false);
+        Surface("OwnerHair", "3B2A20", 0.28f);
+        Surface("OwnerShirt", "8E959C", 1f, "Fabric", 0.35f);
+        Surface("OwnerTrousers", "3C4354", 1f, "Fabric", 0.4f);
+        Surface("OwnerSocks", "E4DFD2", 1f, "Fabric", 0.5f);
+        Surface("OwnerSlippers", "8A4A3C", 1f, "Fabric", 1f);
+
+        GameObject o = new GameObject("Owner");
+        o.transform.position = position;
+        o.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        o.layer = 2;   // Ignore Raycast, so he does not block the camera or his own view
+        CharacterController cc = o.AddComponent<CharacterController>();
+        cc.radius = 0.22f;
+        cc.height = 1.76f;
+        cc.center = new Vector3(0f, 0.88f, 0f);
+        cc.skinWidth = 0.02f;
+        cc.stepOffset = 0.1f;
+        AudioSource feet = o.AddComponent<AudioSource>();
+        feet.playOnAwake = false;
+        feet.spatialBlend = 1f;
+        feet.minDistance = 0.8f;
+        feet.maxDistance = 9f;
+
+        Transform visual = new GameObject("Visual").transform;
+        visual.SetParent(o.transform, false);
+        Transform model = Model("Owner", visual, new Vector3(0f, -0.02f, 0f)).transform;
+        foreach (SkinnedMeshRenderer r in model.GetComponentsInChildren<SkinnedMeshRenderer>()) r.updateWhenOffscreen = true;
+        OwnerRig rig = o.AddComponent<OwnerRig>();
+        rig.visual = visual;
+        rig.carried = Model("PillBottle", o.transform, Vector3.zero);
+        rig.carried.name = "Suspicious Bottle";
+
+        OwnerBrain brain = o.AddComponent<OwnerBrain>();
+        brain.cat = cat;
+        brain.rig = rig;
+        Vector3[] spots = { new Vector3(1.4f, 0f, 2.45f), new Vector3(3.0f, 0f, 2.45f), new Vector3(-2.6f, 0f, 2.7f), new Vector3(-0.75f, 0f, 2.9f), new Vector3(-2.9f, 0f, -0.7f), new Vector3(3.8f, 0f, -0.9f) };
+        Transform chores = Group("Chores", Vector3.zero);
+        brain.chores = new Transform[spots.Length];
+        for (int i = 0; i < spots.Length; i++)
+        {
+            Transform t = new GameObject("Chore " + (i + 1)).transform;
+            t.SetParent(chores, false);
+            t.localPosition = spots[i];
+            brain.chores[i] = t;
+        }
+        return brain;
+    }
+
+    // ---------- Rules ----------
+
+    static void HidingPlace(Transform parent, string name, Vector3 position, float radius)
+    {
+        GameObject o = new GameObject(name);
+        o.transform.SetParent(parent, false);
+        o.transform.localPosition = position;
+        o.AddComponent<HidingSpot>().radius = radius;
+    }
+
+    static void BuildGame(CatController cat, OwnerBrain owner)
+    {
+        Transform hiding = Group("Hiding Spots", Vector3.zero);
+        HidingPlace(hiding, "Behind the left curtain", new Vector3(-1.62f, 0f, 3.3f), 0.38f);
+        HidingPlace(hiding, "Behind the right curtain", new Vector3(0.13f, 0f, 3.3f), 0.38f);
+        HidingPlace(hiding, "Balcony curtain by the boxes", new Vector3(4.25f, 0f, -1.44f), 0.4f);
+        HidingPlace(hiding, "Balcony curtain by the kitchen", new Vector3(4.25f, 0f, 1.24f), 0.4f);
+        HidingPlace(hiding, "Corner by the bookshelf", new Vector3(-4.05f, 0f, 3.2f), 0.42f);
+        HidingPlace(hiding, "Behind the delivery boxes", new Vector3(4.25f, 0f, -3.2f), 0.45f);
+
+        // The mission marker: a soft column of light
+        Material glow = Surface("Marker", "FFC838", 0.2f);
+        MakeTransparent(glow, 0.32f);
+        MakeGlow(glow, 1.6f);
+        GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        marker.name = "Mission Marker";
+        Object.DestroyImmediate(marker.GetComponent<Collider>());
+        Renderer look = marker.GetComponent<Renderer>();
+        look.sharedMaterial = glow;
+        look.shadowCastingMode = ShadowCastingMode.Off;
+        Transform holder = new GameObject("Marker").transform;
+        marker.transform.SetParent(holder, false);
+        marker.transform.localPosition = new Vector3(0f, 0.09f, 0f);
+        marker.transform.localScale = new Vector3(0.8f, 0.08f, 0.8f);
+
+        GameObject game = new GameObject("GameManager");
+        GameManager manager = game.AddComponent<GameManager>();
+        MissionDirector missions = game.AddComponent<MissionDirector>();
+        Hud hud = game.AddComponent<Hud>();
+        manager.cat = missions.cat = hud.cat = cat;
+        manager.owner = missions.owner = hud.owner = owner;
+        manager.missions = hud.missions = missions;
+        missions.marker = holder;
+        hud.mapShapes = mapShapes.ToArray();
     }
 
     /// Film-like image settings. They live in their own assembly because they only compile when URP is installed.

@@ -2,100 +2,154 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// Score, combos, on-screen text and shared sounds.
+/// Keeps score, remembers what has been knocked over and passes news between the cat, the owner, the missions and the HUD.
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
 
-    class Toast { public string text; public float time; public Color color; }
+    public CatController cat;
+    public OwnerBrain owner;
+    public MissionDirector missions;
 
-    readonly List<Toast> toasts = new List<Toast>();
+    public int Total { get; private set; }
+    public int Toppled { get; private set; }
+    public int Treats { get; private set; }
+
+    public class Toast { public string text; public float time; public Color color; }
+    public readonly List<Toast> toasts = new List<Toast>();
+
+    // The big message in the middle of the screen. Times are unscaled so that slow motion does not stretch them.
+    public string BannerTitle { get; private set; }
+    public string BannerText { get; private set; }
+    public bool BannerIsBad { get; private set; }
+    public float BannerStart { get; private set; }
+    public float BannerLength { get; private set; }
+
+    public string Subtitle { get; private set; }
+    public float SubtitleUntil { get; private set; }
+
+    static readonly Color Gold = new Color(1f, 0.8f, 0.25f), Orange = new Color(1f, 0.5f, 0.3f);
+
+    readonly HashSet<string> toppledNames = new HashSet<string>();
     AudioClip shatterClip, thudClip;
-    GUIStyle leftStyle, centerStyle;
-    int total, toppled, points, combo;
-    float lastToppleTime = -10f, lastThudTime = -10f;
+    int combo;
+    float lastToppleTime = -10f, lastThudTime = -10f, slowUntil;
 
     void Awake()
     {
         Instance = this;
+        Time.timeScale = 1f;
+        BannerStart = -100f;
         shatterClip = CatVoice.MakeClip("Shatter", SoundSynth.Shatter());
         thudClip = CatVoice.MakeClip("Thud", SoundSynth.Thud());
     }
 
+    void OnDisable() { Time.timeScale = 1f; }
+
     void Update()
     {
-        if (GameInput.Restart()) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        if (slowUntil > 0f && Time.unscaledTime > slowUntil)
+        {
+            slowUntil = 0f;
+            Time.timeScale = 1f;
+        }
+        if (GameInput.Restart())
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        }
     }
 
-    public void RegisterProp() { total++; }
+    // ---------- News from the room ----------
 
-    public void OnToppled(string text, int earned)
+    public void RegisterProp() { Total++; }
+
+    public bool IsToppled(string prop) { return toppledNames.Contains(prop); }
+
+    public void OnToppled(string prop, string verb, int points, Vector3 where)
     {
         combo = Time.time - lastToppleTime < 2f ? combo + 1 : 1;
         lastToppleTime = Time.time;
-        toppled++;
-        points += earned * combo;
-        Notify(text + "  +" + earned * combo, Color.white);
-        if (combo == 3) Notify("CHAIN REACTION x3", new Color(1f, 0.8f, 0.2f));
-        if (combo == 6) Notify("YOUR HUMAN'S EYE IS TWITCHING x6", new Color(1f, 0.45f, 0.3f));
+        Toppled++;
+        toppledNames.Add(prop);
+        Treats += points * combo;
+        Notify(prop + " " + verb + "!  +" + points * combo, Color.white);
+        if (combo == 3) Notify("CHAIN REACTION x3", Gold);
+        if (combo == 6) Notify("YOUR HUMAN'S EYE IS TWITCHING x6", Orange);
+        if (owner != null) owner.HearCrash(where, points);
     }
 
-    void Notify(string text, Color color)
+    public void OnGotAway() { Notify("You got away with it", Gold); }
+
+    public void OnOwnerFell(Vector3 where)
+    {
+        AddTreats(50);
+        Notify("OWNER DOWN  +50", Gold);
+        AudioSource.PlayClipAtPoint(thudClip, where, 1f);
+        SlowMotion(0.45f, 0.6f);
+    }
+
+    public void OnPickedUp() { SlowMotion(0.35f, 0.5f); }
+
+    public void OnWriggledFree()
+    {
+        AddTreats(75);
+        Notify("SLIPPERY  +75", Gold);
+    }
+
+    public void OnScruffed()
+    {
+        int lost = Treats / 4;
+        Treats -= lost;
+        if (cat != null) cat.Respawn();
+        SlowMotion(0.3f, 0.8f);
+        if (missions == null || !missions.OnScruffed()) Banner("SCRUFFED", lost > 0 ? "The owner confiscated " + lost + " treats." : "Dignity lost. Nothing else to take.", true, 4f);
+        else BannerTitle = "SCRUFFED";
+    }
+
+    // ---------- Messages ----------
+
+    public void AddTreats(int amount) { Treats += amount; }
+
+    public void Notify(string text, Color color)
     {
         toasts.Add(new Toast { text = text, time = Time.time, color = color });
         if (toasts.Count > 6) toasts.RemoveAt(0);
     }
 
-    public void PlayShatter(Vector3 position) { AudioSource.PlayClipAtPoint(shatterClip, position, 0.7f); }
+    public void Banner(string title, string text, bool bad, float seconds)
+    {
+        BannerTitle = title;
+        BannerText = text;
+        BannerIsBad = bad;
+        BannerStart = Time.unscaledTime;
+        BannerLength = seconds;
+    }
+
+    public void Say(string line)
+    {
+        Subtitle = line;
+        SubtitleUntil = Time.time + 1.4f + line.Length * 0.055f;
+    }
+
+    void SlowMotion(float scale, float seconds)
+    {
+        Time.timeScale = scale;
+        slowUntil = Time.unscaledTime + seconds;
+    }
+
+    // ---------- Shared sounds ----------
+
+    public void PlayShatter(Vector3 position)
+    {
+        AudioSource.PlayClipAtPoint(shatterClip, position, 0.7f);
+        CatCamera.Shake(0.12f);
+    }
 
     public void PlayImpact(Vector3 position, float impact)
     {
         if (Time.time - lastThudTime < 0.05f) return;
         lastThudTime = Time.time;
         AudioSource.PlayClipAtPoint(thudClip, position, Mathf.Clamp01(impact / 6f));
-    }
-
-    public static void ShadowLabel(Rect r, string text, GUIStyle style, Color color)
-    {
-        float k = Mathf.Max(1f, Screen.height / 540f);
-        style.normal.textColor = new Color(0f, 0f, 0f, color.a * 0.75f);
-        GUI.Label(new Rect(r.x + k, r.y + k, r.width, r.height), text, style);
-        style.normal.textColor = color;
-        GUI.Label(r, text, style);
-    }
-
-    void OnGUI()
-    {
-        if (leftStyle == null)
-        {
-            leftStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, wordWrap = false };
-            centerStyle = new GUIStyle(leftStyle) { alignment = TextAnchor.MiddleCenter };
-        }
-        float o = Screen.height / 1080f;
-        float w = Screen.width;
-
-        leftStyle.fontSize = Mathf.RoundToInt(34 * o);
-        ShadowLabel(new Rect(30 * o, 24 * o, w, 50 * o), "Mission: Wreck the house", leftStyle, Color.white);
-        ShadowLabel(new Rect(30 * o, 68 * o, w, 50 * o), "Toppled: " + toppled + " / " + total + "     Score: " + points, leftStyle, Color.white);
-
-        leftStyle.fontSize = Mathf.RoundToInt(24 * o);
-        ShadowLabel(new Rect(30 * o, Screen.height - 54 * o, w, 40 * o),
-            "WASD: Move   Shift: Run   Space: Jump   Left click: Swipe   Q: Meow   R: Restart   Esc: Free cursor", leftStyle, new Color(1f, 1f, 1f, 0.85f));
-
-        centerStyle.fontSize = Mathf.RoundToInt(32 * o);
-        for (int i = 0; i < toasts.Count; i++)
-        {
-            float age = Time.time - toasts[i].time;
-            if (age > 2.5f) continue;
-            Color color = toasts[i].color;
-            color.a = Mathf.Clamp01((2.5f - age) * 2f);
-            ShadowLabel(new Rect(0, (150 + i * 44) * o, w, 44 * o), toasts[i].text, centerStyle, color);
-        }
-
-        if (total > 0 && toppled >= total)
-        {
-            centerStyle.fontSize = Mathf.RoundToInt(64 * o);
-            ShadowLabel(new Rect(0, Screen.height * 0.42f, w, 90 * o), "MISSION COMPLETE: Nothing left standing", centerStyle, new Color(1f, 0.85f, 0.3f));
-        }
     }
 }

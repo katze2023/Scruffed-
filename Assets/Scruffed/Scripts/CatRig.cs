@@ -1,12 +1,8 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 /// Moves the cat's bones in code: walking, galloping, jumping, swiping, breathing and the tail.
-/// Angles are in the cat's own space, so the rig does not depend on how the bones were exported.
-public class CatRig : MonoBehaviour
+public class CatRig : BoneRig
 {
-    public Transform visual;
-
     [Header("Movement style")]
     public float stepsPerMetre = 2.6f;
     public float walkSwing = 24f;
@@ -14,42 +10,13 @@ public class CatRig : MonoBehaviour
     [Tooltip("How far the body squashes when landing. 1 means not at all.")]
     public float hardestLanding = 0.62f;
 
-    class Bone
-    {
-        public Transform transform;
-        public Quaternion rest;       // local rotation in the resting pose
-        public Quaternion toParent;   // turns a rotation in cat space into one in the parent's space
-    }
-
     static readonly string[] Legs = { "FrontR", "FrontL", "BackR", "BackL" };
     // When each foot leaves the ground, as a fraction of the stride.
     static readonly float[] WalkTiming = { 0.75f, 0.25f, 0.5f, 0f };
     static readonly float[] RunTiming = { 0.5f, 0.6f, 0.08f, 0f };
 
-    readonly Dictionary<string, Bone> bones = new Dictionary<string, Bone>();
     float stride, stretch = 1f, stretchVelocity, air, run, move;
     float earTimer = 2f, earTwitch;
-
-    void Awake()
-    {
-        if (visual == null) return;
-        Quaternion toCat = Quaternion.Inverse(visual.rotation);
-        foreach (Transform t in visual.GetComponentsInChildren<Transform>())
-        {
-            if (t == visual || t.parent == null || bones.ContainsKey(t.name)) continue;
-            Quaternion parent = toCat * t.parent.rotation;
-            bones[t.name] = new Bone { transform = t, rest = t.localRotation, toParent = Quaternion.Inverse(parent) };
-        }
-    }
-
-    /// Positive pitch tips the front end down, positive yaw turns right, positive roll leans left.
-    void Pose(string bone, float pitch, float yaw = 0f, float roll = 0f)
-    {
-        Bone b;
-        if (!bones.TryGetValue(bone, out b)) return;
-        Quaternion turn = Quaternion.Euler(pitch, yaw, roll);
-        b.transform.localRotation = b.toParent * turn * Quaternion.Inverse(b.toParent) * b.rest;
-    }
 
     public void Land(float fallSpeed)
     {
@@ -136,5 +103,28 @@ public class CatRig : MonoBehaviour
             float wave = Mathf.Sin(time * (1.7f + speed * 0.8f) - i * 0.75f) * Mathf.Lerp(9f, 5f, run);
             Pose("Tail" + (i + 1), up + gallop * -6f, wave);
         }
+    }
+
+    /// Dangling by the scruff: legs limp, tail tucked, dignity gone. "wriggle" runs from 0 to 1.
+    public void AnimateHeld(float dt, float wriggle)
+    {
+        stretch = Mathf.MoveTowards(stretch, 1.14f, dt);
+        if (visual != null) visual.localScale = new Vector3(0.94f, stretch, 0.94f);
+        float kick = Mathf.Sin(Time.time * 26f) * Mathf.Lerp(2f, 34f, wriggle);
+        Pose("Hips", 34f + kick * 0.2f, 0f, kick * 0.4f);
+        Pose("Spine", 10f, kick * 0.3f);
+        Pose("Chest", 0f);
+        Pose("Neck", 24f);
+        Pose("Head", 20f, kick * -0.4f);
+        for (int i = 0; i < 4; i++)
+        {
+            bool front = i < 2;
+            string side = i % 2 == 0 ? "R" : "L", part = front ? "Front" : "Back";
+            float swing = kick * (i % 2 == 0 ? 1f : -1f);
+            Pose(part + "Upper" + side, (front ? 38f : -4f) + swing);
+            Pose(part + "Lower" + side, (front ? 26f : 20f) - swing * 0.5f);
+            Pose(part + "Paw" + side, front ? 40f : 24f);
+        }
+        for (int i = 0; i < 6; i++) Pose("Tail" + (i + 1), -26f, kick * 0.3f);
     }
 }

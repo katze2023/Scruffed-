@@ -16,6 +16,11 @@ public class CatController : MonoBehaviour
     public float gravity = 18f;
     public float turnSpeed = 12f;
 
+    [Header("Stamina")]
+    [Tooltip("Seconds of running before the cat needs a break.")]
+    public float runTime = 5f;
+    public float recoverTime = 6f;
+
     [Header("Paw")]
     public float swipeForce = 0.6f;
     public float swipeRange = 0.28f;
@@ -34,18 +39,28 @@ public class CatController : MonoBehaviour
     float coyoteTimer, jumpBuffer;
     float swipeTime = -10f;
     bool wasGrounded = true;
+    float stillTime, revealedUntil;
+
+    public float Speed { get { return Held ? 0f : new Vector2(horizontalVelocity.x, horizontalVelocity.z).magnitude; } }
+    /// 1 when rested, 0 when out of breath.
+    public float Stamina { get; private set; }
+    public bool Exhausted { get; private set; }
+    public bool Held { get; private set; }
+    /// Sitting still in a hiding spot.
+    public bool Hidden { get; private set; }
 
     void Awake()
     {
         cc = GetComponent<CharacterController>();
         voice = GetComponent<CatVoice>();
         spawnPoint = transform.position;
+        Stamina = 1f;
     }
 
     void Update()
     {
         float dt = Mathf.Min(Time.deltaTime, 0.04f);
-        if (dt <= 0f) return;
+        if (dt <= 0f || Held) return;
 
         Locomote(dt);
         // While the cursor is free, the first click only returns to the game and does not swipe.
@@ -55,7 +70,10 @@ public class CatController : MonoBehaviour
             rig.Animate(dt, horizontalVelocity.magnitude, runSpeed, wasGrounded, verticalVelocity,
                 (Time.time - swipeTime) / 0.24f, voice != null ? voice.MeowAmount() : 0f);
 
-        if (transform.position.y < -5f) Teleport(spawnPoint);
+        stillTime = Speed < 0.15f && wasGrounded ? stillTime + dt : 0f;
+        Hidden = stillTime > 0.25f && Time.time > revealedUntil && HidingSpot.At(transform.position) != null;
+
+        if (transform.position.y < -5f) Respawn();
     }
 
     void Locomote(float dt)
@@ -68,7 +86,10 @@ public class CatController : MonoBehaviour
         Vector3 direction = forward * g.y + right * g.x;
 
         bool grounded = cc.isGrounded;
-        bool running = GameInput.Run();
+        bool running = GameInput.Run() && !Exhausted && direction.sqrMagnitude > 0.01f;
+        Stamina = Mathf.Clamp01(Stamina + (running ? -dt / runTime : dt / recoverTime));
+        if (Stamina <= 0f) Exhausted = true;
+        else if (Stamina > 0.3f) Exhausted = false;
         float acceleration = !grounded ? airAcceleration : (running ? runAcceleration : walkAcceleration);
         horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, direction * (running ? runSpeed : walkSpeed), acceleration * dt);
 
@@ -122,10 +143,51 @@ public class CatController : MonoBehaviour
         rb.AddForceAtPosition(direction * bodyPushForce * Time.deltaTime, hit.point, ForceMode.Impulse);
     }
 
-    void Teleport(Vector3 point)
+    // ---------- Being caught ----------
+
+    /// The owner looked behind the curtain.
+    public void Reveal()
+    {
+        Hidden = false;
+        revealedUntil = Time.time + 2f;
+    }
+
+    public void PickUp()
+    {
+        Held = true;
+        Hidden = false;
+        cc.enabled = false;
+    }
+
+    /// Hangs the cat from a hand by the back of the neck, facing away from whoever holds it.
+    public void Dangle(Vector3 grip, Quaternion holder, float wriggle, float dt)
+    {
+        transform.rotation = holder * Quaternion.Euler(-58f, Mathf.Sin(Time.time * 2f) * 7f, 0f);
+        if (rig != null) rig.AnimateHeld(dt, wriggle);
+        // Line up the loose skin behind the ears with the hand, whatever the body is doing.
+        Transform neck = rig != null ? rig.Find("Neck") : null;
+        Vector3 scruff = neck != null ? neck.position - transform.position + transform.rotation * new Vector3(0f, 0.055f, 0f) : Vector3.up * 0.3f;
+        transform.position = grip - scruff;
+    }
+
+    public void Drop(Vector3 velocity)
+    {
+        Held = false;
+        Vector3 facing = new Vector3(velocity.x, 0f, velocity.z);
+        transform.rotation = facing.sqrMagnitude > 0.01f ? Quaternion.LookRotation(facing) : Quaternion.identity;
+        cc.enabled = true;
+        horizontalVelocity = facing;
+        verticalVelocity = velocity.y;
+        wasGrounded = false;
+        Stamina = Mathf.Max(Stamina, 0.6f);
+        Exhausted = false;
+    }
+
+    public void Respawn()
     {
         cc.enabled = false;
-        transform.position = point;
+        transform.position = spawnPoint;
+        transform.rotation = Quaternion.identity;
         cc.enabled = true;
         horizontalVelocity = Vector3.zero;
         verticalVelocity = 0f;
