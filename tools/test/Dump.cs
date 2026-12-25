@@ -13,15 +13,16 @@ class P{ static string F(Vector3 v){return v.x.ToString("R")+" "+v.y.ToString("R
    cg(40,0); og(40,0,0,-1,false,false,0,6); dump("idle"); og(40,0,0,-1,false,true,0,14); dump("work"); og(60,1.15f,0,-1,false,false,0,6); dump("walk0"); og(12,1.15f,0,-1,false,false,0,6); dump("walk1"); og(50,3.4f,0,-1,false,false,0,6); dump("run0"); og(8,3.4f,0,-1,false,false,0,6); dump("run1"); og(40,0,1,-1,false,false,0,20); dump("grab"); og(40,0,0,.4f,false,false,0,0); dump("fall");
    og(60,0,0,-1,true,false,0,8); var gr=bone(own.transform,"FingersR").position; for(int i=0;i<60;i++){Time.time+=dt;cc.Dangle(gr,own.transform.rotation,.45f,dt);} dump("hold");
    // the chase: the cat flees towards the camera, he is right behind it
-   rig.transform.position=new Vector3(.35f,.015f,-1.5f); rig.transform.rotation=Quaternion.Euler(0,166,0); cg(57,5f); own.transform.position=new Vector3(.05f,.015f,-.1f); own.transform.rotation=Quaternion.Euler(0,170,0); own.visual.localPosition=Vector3.zero; og(66,3.6f,.0f,-1,false,false,-4,26); dump("chase");
+   rig.transform.position=new Vector3(3.05f,.015f,-1.55f); rig.transform.rotation=Quaternion.Euler(0,-14,0); cg(57,5f); own.transform.position=new Vector3(3.35f,.015f,-2.95f); own.transform.rotation=Quaternion.Euler(0,-10,0); own.visual.localPosition=Vector3.zero; og(66,3.6f,.0f,-1,false,false,-4,26); dump("chase");
    // using the furniture
    Action<string,string,bool> use=(n,name,typing)=>{ Chore c=null; foreach(var g in GameObject.all)if(g.name==name)c=g.GetComponent<Chore>(); own.transform.position=c.Settles?c.seat:c.transform.position; own.transform.rotation=Quaternion.Euler(0,c.Settles?c.seatAngle:c.transform.eulerAngles.y,0); own.Sit=c.pose==Chore.Pose.Sit?1:0; own.Lie=c.pose==Chore.Pose.Lie?1:0; own.SeatHeight=c.seatHeight; own.Crouching=c.pose==Chore.Pose.Crouch; og(90,0,0,-1,false,typing,0,c.pose==Chore.Pose.Lie?0:12); dump(n); };
    Action<float,float,float,float> put=(x,y,z,a)=>{ rig.transform.position=new Vector3(x,y,z); rig.transform.rotation=Quaternion.Euler(0,a,0); };
-   put(-4.3f,.485f,.1f,-90); rig.Rest=true; cg(150,0); use("sofa","Watch the game",false);
-   put(-5.4f,.76f,-6.9f,60); cg(20,0); use("sleep","Sleep",false);
-   rig.Rest=false; put(2.2f,.77f,-8.95f,60); cg(60,0); use("desk","Work at the desk",true);
-   rig.Rest=true; put(-.6f,.8f,-9.2f,20); cg(150,0); use("litter","Clean the litter box",true);
-   rig.Rest=false; put(-2.25f,1.15f,-7.85f,-90); for(int i=0;i<46;i++){Time.time+=dt;rig.Climb(true,1.5f,dt);rig.Animate(dt,0,5,true,0,9,0);} use("climb","Cook",true); for(int i=0;i<30;i++)rig.Climb(false,0,dt); cg(30,0); put(-.3f,.015f,-2.2f,0); }
+   put(5.7f,.485f,2.75f,90); rig.Rest=true; cg(150,0); use("sofa","Watch the game",false);
+   put(-6.88f,.76f,3.25f,60); cg(20,0); use("sleep","Sleep",false);
+   rig.Rest=false; put(-1.12f,.77f,4.52f,240); cg(60,0); use("desk","Work at the desk",true);
+   rig.Rest=true; put(-4.95f,.86f,-1.5f,150); cg(150,0); use("litter","Clean the litter box",true);
+   rig.Rest=false; put(-5.58f,1.15f,-4.7f,-90); for(int i=0;i<46;i++){Time.time+=dt;rig.Climb(true,1.5f,dt);rig.Animate(dt,0,5,true,0,9,0);} use("climb","Cook",true); for(int i=0;i<30;i++)rig.Climb(false,0,dt);
+   rig.Rest=true; put(1.45f,.736f,5.04f,150); cg(150,0); use("sill","Warm up by the fire",false); rig.Rest=false; cg(30,0); put(3f,.015f,1.2f,0); }
   { var gm=One<GameManager>(); var hud=One<Hud>(); var ms=One<MissionDirector>(); Call(gm,"Awake"); Call(hud,"Awake"); Call(cc,"Awake"); Screen.width=1280; Screen.height=720; Time.unscaledTime=200; foreach(var g in GameObject.all)foreach(var c in g.comps)if(c is Toppleable)gm.RegisterProp();
    foreach(var f in new[]{"star","arrow","dot"})((Texture2D)typeof(Hud).GetField(f,System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(hud)).name=f;
    typeof(OwnerBrain).GetProperty("Heat").GetSetMethod(true).Invoke(ob,new object[]{57f}); typeof(OwnerBrain).GetProperty("SeesCat").GetSetMethod(true).Invoke(ob,new object[]{true}); typeof(CatController).GetProperty("Stamina").GetSetMethod(true).Invoke(cc,new object[]{.42f});

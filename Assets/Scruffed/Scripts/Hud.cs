@@ -6,9 +6,9 @@ public class Hud : MonoBehaviour
     public CatController cat;
     public OwnerBrain owner;
     public MissionDirector missions;
-    [Tooltip("Furniture outlines for the map: x, z, width, depth. Filled in by the Build Room menu.")]
-    public Vector4[] mapShapes = new Vector4[0];
-    public Vector2 houseSize = new Vector2(13.4f, 13.3f), houseCenter = new Vector2(0f, -2.95f);
+    [Tooltip("Outlines for the map: x, z, width, depth. Filled in by the Build House menu.")]
+    public Vector4[] mapFloors = new Vector4[0], mapWalls = new Vector4[0], mapFurniture = new Vector4[0];
+    public Vector2 houseMin, houseMax;
 
     static readonly Color Red = new Color(0.93f, 0.25f, 0.2f), Gold = new Color(1f, 0.8f, 0.25f), Green = new Color(0.45f, 0.85f, 0.5f), Blue = new Color(0.4f, 0.7f, 1f);
     static readonly Color Panel = new Color(0.05f, 0.06f, 0.08f, 0.62f);
@@ -111,21 +111,22 @@ public class Hud : MonoBehaviour
 
     void DrawMap(float h)
     {
-        float scale = 21f * unit, width = houseSize.x * scale, depth = houseSize.y * scale;
+        float scale = 20f * unit, width = (houseMax.x - houseMin.x) * scale, depth = (houseMax.y - houseMin.y) * scale;
         float x0 = 28f * unit, y0 = h - depth - 52f * unit;
         bool wanted = owner != null && owner.Stars > 0;
         float pulse = wanted ? 0.5f + 0.5f * Mathf.Sin(Time.time * 6f) : 0f;
         Fill(new Rect(x0 - 5f * unit, y0 - 5f * unit, width + 10f * unit, depth + 10f * unit), wanted ? new Color(0.5f + 0.3f * pulse, 0.08f, 0.08f, 0.75f) : Panel);
-        Fill(new Rect(x0, y0, width, depth), wanted ? new Color(0.35f, 0.14f, 0.14f, 0.7f) : new Color(0.2f, 0.22f, 0.25f, 0.7f));
-        foreach (Vector4 s in mapShapes)
-            {
-            // Walls are long and thin and stand out from the furniture.
-            bool wall = Mathf.Min(s.z, s.w) < 0.21f && Mathf.Max(s.z, s.w) > 0.2f;
-            Fill(new Rect(x0 + (s.x - houseCenter.x + houseSize.x * 0.5f - s.z * 0.5f) * scale, y0 + (houseSize.y * 0.5f - s.y + houseCenter.y - s.w * 0.5f) * scale, s.z * scale, s.w * scale),
-                wall ? new Color(0.92f, 0.93f, 0.95f, 0.75f) : new Color(0.7f, 0.72f, 0.76f, 0.3f));
-        }
+        Fill(new Rect(x0, y0, width, depth), new Color(0.05f, 0.06f, 0.08f, 0.75f));
+        System.Action<Vector4[], Color> draw = (shapes, color) =>
+        {
+            foreach (Vector4 s in shapes)
+                Fill(new Rect(x0 + (s.x - s.z * 0.5f - houseMin.x) * scale, y0 + (houseMax.y - s.y - s.w * 0.5f) * scale, s.z * scale, s.w * scale), color);
+        };
+        draw(mapFloors, wanted ? new Color(0.42f, 0.17f, 0.17f, 0.85f) : new Color(0.25f, 0.27f, 0.31f, 0.85f));
+        draw(mapFurniture, new Color(0.7f, 0.72f, 0.76f, 0.3f));
+        draw(mapWalls, new Color(0.92f, 0.93f, 0.95f, 0.8f));
 
-        System.Func<Vector3, Vector2> at = p => new Vector2(x0 + (p.x - houseCenter.x + houseSize.x * 0.5f) * scale, y0 + (houseSize.y * 0.5f - p.z + houseCenter.y) * scale);
+        System.Func<Vector3, Vector2> at = p => new Vector2(x0 + (p.x - houseMin.x) * scale, y0 + (houseMax.y - p.z) * scale);
         if (missions != null && missions.HasMarker && missions.marker != null)
         {
             Vector2 m = at(missions.marker.position);

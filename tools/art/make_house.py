@@ -1,19 +1,11 @@
-"""Builds a New York apartment on the seventh floor: walls, doors, windows, the city outside and most of the furniture.
+"""Builds the apartment and most of the furniture. The floor plan itself is in plan.py.
 
-Run with the bpy package: python tools/art/make_house.py
+Run with the bpy package: python tools/art/make_house.py, or name the parts to build again: make_house.py shell kitchen
 Coordinates are Unity's: x right, y up, z forward, in metres. Furniture fronts face -z unless noted.
-Collision boxes are written next to the models, in Assets/Scruffed/Data, so that the art and the physics cannot drift apart.
-
-    z  3.5 +---------------------------------------------+
-           |  living room            |  open kitchen     |
-      -3.5 +----------   ------------------   -----------+
-           |  hall                                       |
-      -5.1 +-----------+-----------+----------+----------+
-           |  bedroom  |  cat room |  study   | bathroom |
-      -9.4 +-----------+-----------+----------+----------+
-         x -6.5      -2.5         1.2        4.4        6.5
+Walls, rooms, doors and collision boxes are written to Assets/Scruffed/Data, so that the art and the physics cannot drift apart.
 """
 import math
+import sys
 from pathlib import Path
 
 import bpy
@@ -22,12 +14,17 @@ import numpy as np
 from mathutils import Vector, noise
 
 import make_american
-
-from make_models import OUT, TILE, Model, curve, leaf, rnd, rot, vessel
+import make_city
+import make_renovation
+import make_shell
+from make_models import ALIGNED, OUT, TILE, Model, curve, leaf, rnd, rot, vessel
+from plan import ROOMS
 
 DATA = OUT.parent / "Data"
 TILE.update({"Linen": 0.2, "Duvet": 0.24, "Sisal": 0.12, "Rope": 0.05, "Towel": 0.12, "PlayMat": 0.5,
-             "FeltPink": 0.1, "FeltTeal": 0.1, "FeltYellow": 0.1, "Wicker": 0.1, "Brick": 0.9, "HexFloor": 0.75, "FacadeRed": 9, "FacadeTan": 9, "FacadeGlass": 9, "Leather": 0.7, "Plaid": 0.6, "WallBath": 1.6, "WallCat": 1.6, "WallBed": 1.6, "WallStudy": 1.6})
+             "FeltPink": 0.1, "FeltTeal": 0.1, "FeltYellow": 0.1, "Wicker": 0.1, "Brick": 0.9, "HexFloor": 0.75, "FacadeRed": 9, "FacadeTan": 9, "FacadeGlass": 9, "Leather": 0.7, "Plaid": 0.6, "WallBath": 1.6, "WallCat": 1.6, "WallBed": 1.6, "WallStudy": 1.6,
+             "Herringbone": 1.909, "Terrazzo": 1.2, "Slate": 0.8, "Charred": 0.5})
+ALIGNED.update({"Herringbone", "Terrazzo"})
 solids, walls = [], []
 
 
@@ -48,354 +45,7 @@ class Piece(Model):
                 self.tube([(x * splay, 0, z * splay), (x, height, z)], list(r), mat, 16)
 
 
-# ---------- The building ----------
-
-HEIGHT = 3.0
-# axis the wall runs along, its fixed coordinate, start, end, thickness, openings as (from, to, bottom, top, kind)
-PLAN = [
-    ("x", 3.6, -6.7, 6.7, .2, [(-5.4, -3.6, .8, 2.6, "loft"), (-1.65, .15, .8, 2.6, "loft")]),
-    ("x", -9.5, -6.7, 6.7, .2, [(-5.3, -3.5, .9, 2.4, "sash"), (-1.4, .2, .8, 2.4, "sash"), (2.0, 3.6, .95, 2.4, "sash")]),
-    ("z", -6.6, -9.4, 3.5, .2, []),
-    ("z", 6.6, -9.4, 3.5, .2, [(-7.9, -7.1, 1.5, 2.3, "sash"), (-1.6, 1.4, .5, 2.65, "loft")]),
-    ("x", -3.56, -6.5, 6.5, .12, [(-1.7, 1.7, 0, 2.4, "arch"), (3.9, 5.1, 0, 2.4, "arch")]),
-    ("x", -5.06, -6.5, 6.5, .12, [(-3.75, -2.85, 0, 2.08, "door"), (-.1, .8, 0, 2.08, "door"), (3.2, 4.1, 0, 2.08, "door"), (4.75, 5.6, 0, 2.08, "door")]),
-    ("z", -2.54, -9.4, -5.12, .12, [(-8.6, -8.14, 0, .48, "flap")]),
-    ("z", 1.18, -9.4, -5.12, .12, [(-7.32, -6.86, 0, .48, "flap")]),
-    ("z", 4.4, -9.4, -5.12, .12, [(-6.72, -6.26, 0, .48, "flap")]),
-]
-# Wall finishes: x range, z range, material, which walls ("x", "z" or both), from, to
-LIVING, HALL, BATH = ((-6.5, 6.5), (-3.5, 3.5)), ((-6.5, 6.5), (-5.0, -3.62)), ((4.46, 6.5), (-9.4, -5.12))
-FINISHES = [
-    (*LIVING, "Brick", "z", 0, HEIGHT),
-    (*HALL, "WhitePaint", "xz", 0, .95),
-    ((-6.5, -2.6), (-9.4, -5.12), "WallBed", "xz", 0, HEIGHT),
-    ((-2.48, 1.12), (-9.4, -5.12), "WallCat", "xz", 0, HEIGHT),
-    ((1.24, 4.34), (-9.4, -5.12), "WallStudy", "xz", 0, HEIGHT),
-    (*BATH, "Tiles", "xz", 0, 1.3),
-    (*BATH, "WallBath", "xz", 1.3, HEIGHT),
-]
-
-
-def house():
-    m, panes = Piece("House"), Piece("WindowPanes")
-    m.box((0, -.05, .0), (13.2, .1, 7.12), "FloorOak", 0)
-    m.box((0, -.05, -4.31), (13.2, .1, 1.5), "FloorOak", 0)
-    for (x0, x1), mat in (((-6.5, -2.54), "FloorOak"), ((-2.54, 1.18), "PlayMat"), ((1.18, 4.4), "FloorOak"), ((4.4, 6.5), "HexFloor")):
-        m.box(((x0 + x1) / 2, -.05, -7.23), (x1 - x0, .1, 4.34), mat, 0)
-    m.box((0, HEIGHT + .05, -2.95), (13.4, .1, 13.1), "Ceiling", 0)
-
-    for axis, at, start, end, thick, holes in PLAN:
-        def place(a, b, y0, y1, t=thick, off=0.0, mat="Wall", bevel=0, solid=True, model=m):
-            """A box along this wall from a to b."""
-            c, s = ((a + b) / 2, (y0 + y1) / 2, at + off), (b - a, y1 - y0, t)
-            if axis == "z":
-                c, s = (at + off, c[1], c[0]), (s[2], s[1], s[0])
-            if model:
-                model.box(c, s, mat, bevel, grain=0 if axis == "x" else 2)
-            if solid:
-                walls.append((c, s))
-
-        cuts = sorted(holes)
-        spans, x = [], start
-        for a, b, y0, y1, kind in cuts:
-            spans.append((x, a, 0, HEIGHT))
-            if y0 > 0:
-                spans.append((a, b, 0, y0))
-            spans.append((a, b, y1, HEIGHT))
-            x = b
-        spans.append((x, end, 0, HEIGHT))
-        for s in spans:
-            place(*s)
-
-        for (rx, rz, mat, axes, low, high) in FINISHES:
-            along, across = (rx, rz) if axis == "x" else (rz, rx)
-            for side, face in ((1, across[0]), (-1, across[1])):
-                if axis not in axes or abs(face - (at + side * thick / 2)) > .02:
-                    continue
-                for a, b, y0, y1 in spans:
-                    a, b, y0, y1 = max(a, along[0]), min(b, along[1]), max(y0, low), min(y1, high)
-                    if b - a < .01 or y1 - y0 < .01:
-                        continue
-                    place(a, b, y0, y1, .008, side * (thick / 2 + .004), mat, solid=False)
-                    if mat == "Tiles":
-                        place(a, b, y1, y1 + .02, .022, side * (thick / 2 + .011), "BlackPlastic", .004, False)
-                    if (rx, rz) != HALL or y1 < .9:
-                        continue
-                    # Panelled wainscoting with a chair rail
-                    place(a, b, .95, .985, .035, side * (thick / 2 + .017), "WhitePaint", .006, False)
-                    if b - a < .3:
-                        continue
-                    n = max(1, round((b - a) / .72))
-                    w = (b - a) / n
-                    for i in range(n):
-                        l, r = a + w * i + .07, a + w * (i + 1) - .07
-                        for q in ((l, r, .26, .285), (l, r, .84, .865), (l, l + .025, .285, .84), (r - .025, r, .285, .84)):
-                            place(*q, .016, side * (thick / 2 + .014), "WhitePaint", .005, False)
-
-        # Tall American baseboards on both faces, skipping doorways
-        for side in (1, -1):
-            if (at, side) in ((3.6, 1), (-9.5, -1), (-6.6, -1), (6.6, 1)):
-                continue
-            for a, b, y0, y1 in spans:
-                if y0 == 0:
-                    a, b = max(a, -6.5 if axis == "x" else -9.4), min(b, 6.5 if axis == "x" else 3.5)
-                    place(a, b, 0, .14, .018, side * (thick / 2 + .013), "WhitePaint", .003, False)
-                    place(a, b, .14, .165, .012, side * (thick / 2 + .010), "WhitePaint", .005, False)
-
-        for a, b, y0, y1, kind in cuts:
-            mid, w, h = (a + b) / 2, b - a, y1 - y0
-            if kind in ("arch", "door", "flap"):
-                trim = .1 if kind != "flap" else .035
-                mat = "WhitePaint" if kind != "flap" else "Oak"
-                for x in (a + .008, b - .008):
-                    place(x - .008, x + .008, 0, y1, thick + .03, 0, mat, .002, False)
-                place(a, b, y1 - .016, y1, thick + .03, 0, mat, .002, False)
-                for side in (1, -1):
-                    off = side * (thick / 2 + .016)
-                    for x in (a - trim / 2, b + trim / 2):
-                        place(x - trim / 2, x + trim / 2, 0, y1, .032, off, mat, .005, False)
-                    place(a - trim, b + trim, y1, y1 + trim, .032, off, mat, .005, False)
-                    if kind != "flap":
-                        place(a - trim - .025, b + trim + .025, y1 + trim, y1 + trim + .03, .05, side * (thick / 2 + .025), mat, .006, False)
-                continue
-
-            # Windows. "inside" points into the room.
-            inside = -1 if at > 0 else 1
-            loft = kind == "loft"
-            mat = "BlackMetal" if loft else "WhitePaint"
-            place(a, b, y0, y1, thick, 0, solid=True, model=None)
-            if loft:
-                for q in ((a, a + .05, y0, y1), (b - .05, b, y0, y1), (a, b, y0, y0 + .05), (a, b, y1 - .05, y1)):
-                    place(*q, .07, 0, mat, .004, False)
-                cols, rows = max(2, round(w / .5)), max(2, round(h / .5))
-                for i in range(1, cols):
-                    x = a + w * i / cols
-                    place(x - .011, x + .011, y0 + .05, y1 - .05, .045 if i % 2 else .06, 0, mat, .003, False)
-                for j in range(1, rows):
-                    y = y0 + h * j / rows
-                    place(a + .05, b - .05, y - .011, y + .011, .045, 0, mat, .003, False)
-                place(a + .05, b - .05, y0 + .05, y1 - .05, .008, 0, "WindowGlass", 0, False, panes)
-            else:
-                count = 2 if w > 1.2 else 1
-                unit = w / count
-                for i in range(count):
-                    l, r = a + unit * i, a + unit * (i + 1)
-                    for q in ((l, l + .035, y0, y1), (r - .035, r, y0, y1), (l, r, y0, y0 + .03), (l, r, y1 - .035, y1)):
-                        place(*q, .13, 0, mat, .004, False)
-                    # Double hung: the lower sash slides up in front of the upper one
-                    middle = (y0 + y1) / 2
-                    for low, high, off in ((y0 + .03, middle + .02, inside * .028), (middle - .02, y1 - .035, inside * -.012)):
-                        for q in ((l + .035, l + .08, low, high), (r - .08, r - .035, low, high), (l + .08, r - .08, low, low + .05), (l + .08, r - .08, high - .042, high)):
-                            place(*q, .035, off, mat, .004, False)
-                        x = (l + r) / 2
-                        place(x - .009, x + .009, low + .05, high - .04, .022, off, mat, .003, False)
-                        place(l + .08, r - .08, low + .05, high - .042, .005, off, "WindowGlass", 0, False, panes)
-                    place((l + r) / 2 - .03, (l + r) / 2 + .03, middle + .018, middle + .034, .03, inside * .035, "Brass", .004, False)
-                off = inside * (thick / 2 + .016)
-                for x in (a - .05, b + .05):
-                    place(x - .05, x + .05, y0, y1, .032, off, "WhitePaint", .005, False)
-                place(a - .1, b + .1, y1, y1 + .11, .032, off, "WhitePaint", .005, False)
-                place(a - .12, b + .12, y1 + .11, y1 + .14, .05, inside * (thick / 2 + .025), "WhitePaint", .006, False)
-                place(a - .08, b + .08, y0 - .12, y0 - .03, .024, inside * (thick / 2 + .012), "WhitePaint", .004, False)
-            deep = .2 if axis == "x" or loft else .1
-            place(a - .08, b + .08, y0 - .03, y0, deep, inside * (thick / 2 + deep / 2 - .03), "Oak" if loft else "WhitePaint", .008)
-
-    # Two-step crown moulding
-    for (x0, x1), (z0, z1) in (LIVING, HALL, ((-6.5, -2.6), (-9.4, -5.12)), ((-2.48, 1.12), (-9.4, -5.12)), ((1.24, 4.34), (-9.4, -5.12)), BATH):
-        for drop, out in ((.05, .10), (.11, .05)):
-            for z, s in ((z0, 1), (z1, -1)):
-                m.box(((x0 + x1) / 2, HEIGHT - drop / 2 - (drop > .06) * .02, z + s * out / 2), (x1 - x0, drop, out), "WhitePaint", .012, 3)
-            for x, s in ((x0, 1), (x1, -1)):
-                m.box((x + s * out / 2, HEIGHT - drop / 2 - (drop > .06) * .02, (z0 + z1) / 2), (out, drop, z1 - z0), "WhitePaint", .012, 3)
-
-    # Front door: steel, with more locks than strictly needed
-    t = rot(y=-90, at=(-6.485, 0, -4.3))
-    m.box((0, 1.03, 0), (.94, 2.06, .04), "DoorPaint", .004, matrix=t)
-    for y, h in ((.5, .66), (1.45, .92)):
-        for x in (-.2, .2):
-            for c, s in (((x, y - h / 2, -.022), (.32, .02, .012)), ((x, y + h / 2, -.022), (.32, .02, .012)), ((x - .15, y, -.022), (.02, h, .012)), ((x + .15, y, -.022), (.02, h, .012))):
-                m.box(c, s, "DoorPaint", .004, matrix=t)
-    for x in (-.535, .535):
-        m.box((x, 1.06, -.01), (.13, 2.12, .05), "WhitePaint", .006, matrix=t)
-    m.box((0, 2.14, -.01), (1.2, .13, .05), "WhitePaint", .006, matrix=t)
-    knob(m, (-.39, .98, -.02), t)
-    for y in (1.14, 1.27):
-        m.lathe([(0, 0), (.027, 0), (.027, .012), (.02, .018), (0, .018)], "Brass", steps=28, matrix=t @ rot(-90, at=(-.39, y, -.02)))
-        m.box((-.39, y, -.045), (.008, .028, .016), "Brass", .002, matrix=t)
-    m.lathe([(0, 0), (.012, 0), (.012, .006), (0, .008)], "Brass", steps=20, matrix=t @ rot(-90, at=(0, 1.55, -.02)))
-    m.box((-.36, 1.42, -.028), (.12, .025, .012), "Brass", .003, matrix=t)
-    chain = [(-.32 - .15 * i / 12, 1.42 - .05 * math.sin(math.pi * i / 12), -.036) for i in range(13)]
-    m.tube(chain, .004, "Brass", 6, matrix=t)
-    # Intercom, for telling the delivery guy it is open
-    m.box((-6.05, 1.42, -4.985), (.13, .22, .025), "WhitePlastic", .006)
-    for i in range(6):
-        m.box((-6.05, 1.49 - .012 * i, -4.971), (.08, .004, .002), "BlackPlastic", 0)
-    for i in range(3):
-        m.box((-6.085 + .035 * i, 1.365, -4.969), (.022, .022, .006), ("WhitePlastic", "WhitePlastic", "BookNavy")[i], .003)
-
-    # Subway tile splashback, switches and outlets
-    m.box((3.36, 1.18, 3.494), (4.34, .56, .014), "Tiles", .002)
-    for c, turn in (((1.7, 1.12, 3.486), 0), ((3.2, 1.12, 3.486), 0), ((5.25, 1.12, 3.486), 0), ((-6.492, .32, 1.6), -90), ((1.95, 1.15, -3.493), 180),
-                    ((-2.7, 1.15, -5.125), 0), ((1.0, 1.15, -5.125), 0), ((3.02, 1.15, -5.125), 0), ((5.8, 1.42, -5.125), 0)):
-        t = rot(y=turn, at=c)
-        m.box((0, 0, 0), (.075, .118, .008), "WhitePlastic", .003, matrix=t)
-        if c[1] > 1.13:
-            m.box((0, .004, -.009), (.01, .024, .016), "WhitePlastic", .002, matrix=t)
-        else:
-            for y in (-.027, .027):
-                m.box((0, y, -.0045), (.032, .036, .003), "WhitePlastic", .001, matrix=t)
-                for x in (-.007, .007):
-                    m.box((x, y + .004, -.0062), (.002, .009, .001), "BlackPlastic", 0, matrix=t)
-    m.export()
-    panes.export()
-
-
-def knob(m, at, t):
-    """A round brass door knob facing -z."""
-    m.lathe([(0, 0), (.032, 0), (.032, .005), (.012, .01), (.011, .032), (.024, .04), (.029, .054), (.022, .066), (0, .07)], "Brass", steps=32, matrix=t @ rot(-90, at=at))
-
-
-def door_leaf():
-    """An open six-panel door. The hinge is at the origin and the leaf runs towards -z."""
-    m = Piece("DoorLeaf")
-    m.block((0, 1.03, -.43), (.04, 2.04, .86), "WhitePaint", .003)
-    for s in (-1, 1):
-        for z in (-.235, -.625):
-            for y, h in ((.42, .5), (1.16, .66), (1.78, .26)):
-                m.box((s * .021, y, z), (.008, h, .28), "WhitePaint", .003)
-                m.box((s * .026, y, z), (.012, h - .07, .21), "WhitePaint", .006, 3)
-        knob(m, (0, 0, 0), rot(y=-90 * s, at=(s * .02, .98, -.79)))
-    m.export()
-
-
-# ---------- The city ----------
-
-STREET = -21.0
-
-
-def fire_escape():
-    """Outside the big living room window. The wall is at x = 6.7."""
-    m = Piece("FireEscape")
-    x0, x1, z0, z1 = 6.72, 7.8, -2.3, 2.1
-    for level in (.12, 3.32, -3.1):
-        for x in np.arange(x0 + .03, x1, .075):
-            m.box((x, level, (z0 + z1) / 2), (.03, .012, z1 - z0), "RustyBlack", 0)
-        for z in (z0, (z0 + z1) / 2, z1):
-            m.box(((x0 + x1) / 2, level - .03, z), (x1 - x0, .05, .04), "RustyBlack", 0)
-        for h in (.5, .95):
-            m.tube([(x0, level + h, z0), (x1, level + h, z0), (x1, level + h, z1), (x0, level + h, z1)], .014, "RustyBlack", 8)
-        for z in np.arange(z0, z1 + .01, .22):
-            m.tube([(x1, level, z), (x1, level + .95, z)], .008, "RustyBlack", 6)
-    for level in (.12, -3.1):
-        for x in (7.14, 7.66):
-            m.box((0, 0, 0), (.03, .12, 3.98), "RustyBlack", 0, matrix=rot(x=53.4, at=(x, level + 1.6, .25)))
-        for i in range(13):
-            t = (i + .5) / 13
-            m.box((7.4, level + 3.2 * t, 1.44 - 2.38 * t), (.5, .02, .17), "RustyBlack", 0)
-    m.export()
-
-
-def city():
-    """Buildings across the street, water towers, a skyline behind them and traffic far below."""
-    import random
-    r = random.Random(12)
-    m = Piece("City")
-    m.box((0, STREET - .1, 0), (420, .2, 420), "Asphalt", 0)
-
-    def water_tower(x, y, z):
-        for sx in (-1, 1):
-            for sz in (-1, 1):
-                m.box((x + sx * 1.1, y + 1.6, z + sz * 1.1), (.18, 3.2, .18), "RustyBlack", 0)
-        m.box((x, y + 3.2, z), (2.9, .16, 2.9), "RustyBlack", 0)
-        m.lathe([(0, 3.3), (1.6, 3.3), (1.55, 6.4), (0, 6.4)], "WaterTower", (x, y, z), 18, uv=(8, 1))
-        m.lathe([(1.75, 6.35), (0, 7.7)], "RustyBlack", (x, y, z), 18)
-
-    def building(x0, x1, z0, z1, top, mat):
-        m.box(((x0 + x1) / 2, (top + STREET) / 2, (z0 + z1) / 2), (x1 - x0, top - STREET, z1 - z0), mat, 0)
-        if mat != "FacadeGlass":
-            m.box(((x0 + x1) / 2, top + .1, (z0 + z1) / 2), (x1 - x0 + .7, .7, z1 - z0 + .7), "Cornice", 0)
-        m.box(((x0 + x1) / 2, top + .5, (z0 + z1) / 2), (x1 - x0 - 1, .3, z1 - z0 - 1), "Asphalt", 0)
-        if r.random() < .65:
-            water_tower(r.uniform(x0 + 3, x1 - 3), top + .6, r.uniform(z0 + 3, z1 - 3))
-        if r.random() < .6:
-            m.box((r.uniform(x0 + 2, x1 - 2), top + 1.6, r.uniform(z0 + 2, z1 - 2)), (3, 2.4, 3), "Cornice", 0)
-
-    kinds = ("FacadeRed", "FacadeTan", "FacadeRed", "FacadeTan", "FacadeGlass")
-    # Three sides have windows: north (+z), south (-z) and east (+x)
-    for near, far, depth, lo, hi in ((21, 0, 15, -15, 0), (54, 1, 18, -9, 15)):
-        for side in ("north", "south", "east"):
-            p = -60 - 15 * far
-            while p < 60 + 15 * far:
-                w = 3 * r.randint(3, 6)
-                top = STREET + 3 * r.randint(int((lo - STREET) / 3), int((hi - STREET) / 3))
-                mat = r.choice(kinds) if not far else r.choice(("FacadeGlass", "FacadeTan", "FacadeGlass", "FacadeRed"))
-                if side == "north":
-                    building(p, p + w, near, near + depth, top, mat)
-                elif side == "south":
-                    building(p, p + w, -9 - near - depth, -9 - near, top, mat)
-                elif not (p + w > 18 or p < -30) or far:
-                    building(near, near + depth, p, p + w, top, mat)
-                p += w + (0 if r.random() < .7 else 3 * r.randint(1, 3))
-    # Hazy towers in the distance
-    for i in range(150):
-        a = r.uniform(-.62, math.pi + .62)
-        d = r.uniform(110, 190)
-        x, z, w, top = d * math.sin(a), d * math.cos(a), r.uniform(8, 17), r.uniform(18, 78)
-        m.box((x, (top + STREET) / 2, z), (w, top - STREET, w * r.uniform(.7, 1.2)), "SkylineFar" if d > 145 else "SkylineMid", 0)
-        if r.random() < .3:
-            m.box((x, top + 6, z), (w * .5, 12, w * .5), "SkylineFar" if d > 145 else "SkylineMid", 0)
-    for x, z, top in ((-46, 150, 118), (128, 66, 104)):   # stepped towers with a mast
-        for k, (w, h) in enumerate(((26, .55), (19, .75), (12, .9), (6, 1.0))):
-            m.box((x, (STREET + top * h) / 2, z), (w, top * h - STREET, w), "SkylineMid", 0)
-        m.lathe([(0, top), (1.6, top), (.2, top + 26), (0, top + 26)], "SkylineMid", (x, 0, z), 10)
-    # Yellow cabs
-    for i in range(26):
-        lane = r.choice((-1, 1))
-        if i % 2:
-            c, turn = (r.uniform(-55, 55), STREET, 13 + lane * 2.4), 90
-        else:
-            c, turn = (13.5 + lane * 2.4, STREET, r.uniform(-50, 40)), 0
-        t = rot(y=turn, at=c)
-        paint = "TaxiYellow" if r.random() < .6 else r.choice(("BlackPlastic", "WhitePlastic", "BookNavy"))
-        m.box((0, .75, 0), (1.85, .7, 4.7), paint, .15, 2, matrix=t)
-        m.box((0, 1.35, -.2), (1.6, .6, 2.4), "BlackGlass", .15, 2, matrix=t)
-        m.box((0, 1.67, -.2), (1.5, .06, 2.0), paint, .02, 1, matrix=t)
-    m.export()
-
-
-# ---------- Living room and kitchen ----------
-
-def tv_unit():
-    m = Piece("TvUnit")
-    m.block((0, .3, 0), (1.9, .34, .4), "Walnut", .004)
-    for i in range(3):
-        m.box((-.62 + .62 * i, .3, -.203), (.6, .31, .014), "Walnut", .004)
-        m.box((-.62 + .62 * i, .42, -.212), (.12, .01, .01), "BlackMetal", .002)
-    m.legs((-.86, .86), (-.14, .14), .13, "BlackMetal", (.009, .012))
-    m.block((0, .98, .08), (1.46, .84, .035), "BlackPlastic", .006)
-    m.picture((0, .985, .061), 1.43, .8, "TvScreen")
-    m.box((0, .5, .07), (.4, .06, .03), "BlackPlastic", .004)
-    m.box((0, .477, .02), (.5, .012, .2), "BlackPlastic", .004)
-    m.export()
-
-
-def island():
-    """Breakfast bar. Cupboards face +z, towards the kitchen; the stools go on the -z side."""
-    m = Piece("Island")
-    m.block((0, .5, .12), (2.1, .78, .6), "Cabinet", .003)
-    m.box((0, .055, .12), (2.02, .11, .52), "BlackPlastic", .002)
-    m.block((0, .92, 0), (2.3, .05, .95), "Quartz", .006, 3)
-    for i in range(4):
-        x = -.787 + .525 * i
-        for sx in (-1, 1):
-            m.box((x + sx * .23, .5, .427), (.055, .76, .014), "Cabinet", .0025)
-        for sy in (-1, 1):
-            m.box((x, .5 + sy * .3525, .427), (.405, .055, .014), "Cabinet", .0025)
-        m.tube([(x + .2, .66, .434), (x + .2, .66, .46), (x + .2, .79, .46), (x + .2, .79, .434)], .0055, "Brass", 12)
-    for i in range(9):
-        m.box((-.93 + .2325 * i, .5, -.186), (.215, .76, .014), "Oak", .003, grain=1)
-    m.export()
-
+# ---------- Kitchen and gallery ----------
 
 def stool():
     m = Piece("Stool")
@@ -419,15 +69,6 @@ def hall_furniture():
         m.lathe([(0, 0), (.009, 0), (.012, .014), (0, .02)], "Brass", steps=18, matrix=rot(-90, at=(x, .72, -.14)))
     m.legs((-.48, .48), (-.11, .11), .67, "Oak")
     m.solid((0, .72, 0), (1.0, .14, .28))
-    m.export()
-
-    m = Piece("CoatRack")
-    m.box((0, 1.72, -.012), (1.0, .1, .024), "Walnut", .005)
-    for i in range(5):
-        x = -.4 + .2 * i
-        m.tube([(x, 1.71, -.02), (x, 1.69, -.07), (x, 1.725, -.085)], [.007, .007, .009], "BlackMetal", 12)
-    for x, mat, w, h in ((-.4, "Cushion", .34, .82), (.2, "BookNavy", .38, .95)):
-        m.cushion((x, 1.69 - h / 2, -.1), (w, h, .1), mat, .02, .04, .02)
     m.export()
 
     m = Piece("ShoeRack")
@@ -696,13 +337,18 @@ def bathroom_furniture():
     m = Piece("Vanity")
     m.block((0, .45, 0), (.8, .66, .44), "Oak", .005)
     m.block((0, .8, -.005), (.82, .05, .47), "Porcelain", .008, 3)
-    m.lathe([(0, .826), (.17, .826), (.165, .83), (0, .83)], "SinkShadow", (0, 0, -.03), 40)
-    m.lathe([(.165, .825), (.18, .825), (.186, .835), (.178, .842), (.166, .836)], "Porcelain", (0, 0, -.03), 40)
+    # A bowl on top of the counter, with a tall tap behind it
+    vessel(m, [(.10, .825), (.15, .85), (.185, .90), (.195, .945)], .007, "Porcelain", .838, 44)
+    faces = [f for f in m.bm.faces if f.material_index == m.slot("Porcelain") and all(v.co.y > .8249 and v.co.xz.length < .2 for v in f.verts)]
+    bmesh.ops.translate(m.bm, vec=(0, 0, -.03), verts=list({v for f in faces for v in f.verts}))
+    m.lathe([(0, .8385), (.022, .8385), (.022, .841), (0, .842)], "BlackMetal", (0, 0, -.03), 24)
+    m.solid((0, .885, -.03), (.34, .12, .34))
     for x in (-.2, .2):
         m.box((x, .45, -.223), (.385, .62, .014), "Oak", .004, grain=1)
         m.tube([(x * .2, .5, -.23), (x * .2, .5, -.25), (x * .2, .6, -.25), (x * .2, .6, -.23)], .005, "BlackMetal", 12)
-    m.tube([(0, .82, .17), (0, 1.0, .17), (0, 1.03, .14), (0, 1.03, .04), (0, 1.0, .02)], .011, "Steel", 14)
-    m.solid((0, .93, .16), (.04, .2, .04))
+    m.tube([(0, .82, .195), (0, 1.08, .195), (0, 1.11, .165), (0, 1.11, .07), (0, 1.08, .05)], .011, "BlackMetal", 14)
+    m.box((.035, .99, .195), (.05, .01, .01), "BlackMetal", .003)
+    m.solid((0, .97, .19), (.04, .28, .04))
     m.export()
 
     m = Piece("BathMat")
@@ -876,14 +522,40 @@ def props():
     m.export()
 
 
+PARTS = {
+    "shell": lambda: make_shell.build(Piece, walls), "doors": lambda: make_shell.doors(Piece),
+    "outside": lambda: (make_city.fire_escape(Piece), make_city.city(Piece), make_city.court(Piece)),
+    "kitchen": lambda: (make_renovation.kitchen(Piece), stool()),
+    "fireplace": lambda: (make_renovation.fireplace(Piece), make_renovation.alcove(Piece), make_renovation.sideboard(Piece), make_renovation.record_player(Piece)),
+    "closets": lambda: (make_renovation.closets(Piece), make_renovation.utility(Piece)),
+    "shower": lambda: make_renovation.shower(Piece), "rugs": lambda: make_renovation.rugs(Piece),
+    "gallery": hall_furniture, "bedroom": bedroom_furniture, "cats": lambda: (cat_tree(), climbing_wall(), cat_room_furniture()),
+    "study": study_furniture, "bath": bathroom_furniture, "props": props, "american": lambda: make_american.build(Piece),
+}
+
+
+def write_data(everything):
+    """Everything the scene builder needs to know that is not in the models."""
+    def num(v):
+        return " ".join(f"{x:.4g}" for x in v)
+
+    def write(name, lines):
+        (DATA / name).write_text("\n".join(lines) + "\n")
+    if walls:
+        write("Walls.txt", [f"{num(c)}|{num(s)}|{kind}" for c, s, kind in walls])
+    write("Rooms.txt", [f"{name}|{num(r[:4])}|{r[4]:g}" for name, r in ROOMS.items()])
+    write("Doors.txt", make_shell.door_list())
+    fresh = [f"{n}|{num(c)}|{num(s)}" for n, c, s in solids]
+    built = {n for n, _, _ in solids}
+    old = [] if everything else [line for line in (DATA / "Colliders.txt").read_text().splitlines() if line.split("|")[0] not in built]
+    write("Colliders.txt", old + fresh)
+    print(len(walls), "wall boxes,", len(old) + len(fresh), "furniture boxes")
+
+
 if __name__ == "__main__":
     DATA.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for job in (house, door_leaf, fire_escape, city, tv_unit, island, stool, hall_furniture, bedroom_furniture, cat_tree,
-                climbing_wall, cat_room_furniture, study_furniture, bathroom_furniture, props):
-        job()
-    make_american.build(Piece)
-    num = lambda v: " ".join(f"{x:.4g}" for x in v)
-    (DATA / "Walls.txt").write_text("\n".join(f"{num(c)}|{num(s)}" for c, s in walls) + "\n")
-    (DATA / "Colliders.txt").write_text("\n".join(f"{n}|{num(c)}|{num(s)}" for n, c, s in solids) + "\n")
-    print(len(walls), "wall boxes,", len(solids), "furniture boxes")
+    wanted = [a for a in sys.argv[1:] if a in PARTS]
+    for part in wanted or PARTS:
+        PARTS[part]()
+    write_data(not wanted)

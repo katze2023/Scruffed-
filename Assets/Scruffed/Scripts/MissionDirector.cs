@@ -25,18 +25,18 @@ public class MissionDirector : MonoBehaviour
     readonly List<Mission> missions = new List<Mission>
     {
         new Mission { title = "The Vase Job", objective = "Smash Grandma's vase", targets = new[] { "Grandma's vase" }, loseOwner = true, reward = 200,
-            passed = "It was ugly anyway.", marker = new Vector3(-0.6f, 0f, 1.5f) },
+            passed = "It was ugly anyway.", marker = new Vector3(3.3f, 0f, -2.1f) },
         new Mission { title = "Rude Awakening", objective = "Get the owner out of bed", targets = new[] { "Alarm clock", "Bedside lamp", "Glass of water" }, chore = 2,
-            timeLimit = 90f, reward = 300, passed = "It is five in the morning. Breakfast time.", marker = new Vector3(-3.3f, 0f, -4.3f) },
+            timeLimit = 90f, reward = 300, passed = "It is five in the morning. Breakfast time.", marker = new Vector3(-4.3f, 0f, -0.45f) },
         new Mission { title = "Breakfast Heist", objective = "Knock over the cereal, the mug and the cookie jar", targets = new[] { "Cereal box", "Coffee mug", "Cookie jar" },
-            timeLimit = 75f, reward = 250, passed = "Nobody eats until the cat eats.", marker = new Vector3(2.0f, 0f, 1.2f) },
+            timeLimit = 75f, reward = 250, passed = "Nobody eats until the cat eats.", marker = new Vector3(3f, 0f, -3.7f) },
         new Mission { title = "Conference Call", objective = "Clear the desk while he is on a call", targets = new[] { "Monitor", "Keyboard", "Work mug", "Desk lamp" }, chore = 1,
-            timeLimit = 100f, loseOwner = true, reward = 350, passed = "You are on mute. He is not.", marker = new Vector3(3.65f, 0f, -4.3f) },
+            timeLimit = 100f, loseOwner = true, reward = 350, passed = "You are on mute. He is not.", marker = new Vector3(1.1f, 0f, 3.2f) },
         // The cat is not told what this one is about.
         new Mission { title = "Something Is Up", objective = "The owner is acting strange. Stay out of reach", timeLimit = 60f, survive = true, reward = 400,
-            passed = "It was medicine. It is always medicine.", marker = new Vector3(0f, 0f, -4.3f) },
+            passed = "It was medicine. It is always medicine.", marker = new Vector3(1.05f, 0f, -1.4f) },
         new Mission { title = "Scorched Earth", objective = "Leave nothing standing", targets = new[] { "*" }, reward = 1000,
-            passed = "There is nothing left to break.", marker = new Vector3(0.2f, 0f, -0.4f) },
+            passed = "There is nothing left to break.", marker = new Vector3(2.9f, 0f, 2.3f) },
     };
 
     Mission offered, active;

@@ -11,6 +11,8 @@ public class OwnerBrain : MonoBehaviour
     public OwnerRig rig;
     [Tooltip("What he does while minding his own business.")]
     public Chore[] chores;
+    [Tooltip("The outside corners of the house, for his mental map of it.")]
+    public Vector2 houseMin, houseMax;
 
     [Header("Senses")]
     public float viewDistance = 8f;
@@ -71,7 +73,7 @@ public class OwnerBrain : MonoBehaviour
 
     void Start()
     {
-        grid = new PathGrid(new Vector2(-6.5f, -9.4f), new Vector2(6.5f, 3.5f), IsFurniture);
+        grid = new PathGrid(houseMin, houseMax, IsFurniture);
         Go(State.Chores);
     }
 

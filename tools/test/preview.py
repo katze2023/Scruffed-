@@ -78,7 +78,7 @@ for l in L:
         cache[f]=[o.data for o in me]
         for o in new: bpy.data.objects.remove(o)
     for d in cache[f]:
-        o=bpy.data.objects.new('x',d); o.matrix_world=M; (bottle.append(o) if 'PillBottle' in f else None); o.visible_shadow='WindowPanes' not in f; S.collection.objects.link(o)
+        o=bpy.data.objects.new('x',d); o.matrix_world=M; (bottle.append(o) if 'PillBottle' in f else None); o.visible_shadow=not any(n in f for n in ('Panes','City','Court')); S.collection.objects.link(o)
 for m in bpy.data.materials: build(m)
 print('unused materials:',sorted(set(defs)-used-{'Sky'}))
 for l in L:
@@ -91,6 +91,7 @@ S.render.engine='CYCLES'; c=S.cycles; c.max_bounces=12; c.diffuse_bounces=0; c.g
 w.cycles_visibility.diffuse=False
 S.view_settings.view_transform='AgX'; S.view_settings.look='AgX - Medium High Contrast'; S.render.image_settings.file_format='JPEG'; S.render.image_settings.quality=92
 cd=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cd); S.collection.objects.link(co); S.camera=co; cd.clip_start=.02
+CUT=2.2
 def U2B(p): return Vector((-p[0],-p[2],p[1]))
 for name,pose,eye,at,fov,W_,H_,spp,ex in shots:
     P=[[float(x) for x in s.split()] for s in poses[pose]]
@@ -102,5 +103,7 @@ for name,pose,eye,at,fov,W_,H_,spp,ex in shots:
             h=np.array([float(x) for x in s[2].split()]); a=np.array(P[off[who]+i]); Rm=np.stack([a[3:6],a[6:9],a[9:12]],1); A+=W[:,i:i+1]*((U-h)@Rm.T+a[:3])
         o.data.vertices.foreach_set('co',np.stack([-A[:,0],-A[:,2],A[:,1]],1).reshape(-1)); o.data.update()
     bt=bottle[-1]; bt.matrix_world=C@mat4(poses[pose][-1])@C.inverted(); bt.hide_render='bottle' not in name
-    e,t=U2B(eye),U2B(at); co.location=e; co.rotation_euler=(e-t).to_track_quat('Z','Y').to_euler(); cd.sensor_fit='VERTICAL'; cd.angle=math.radians(fov)
+    e,t=U2B(eye),U2B(at); co.location=e; co.rotation_euler=(e-t).to_track_quat('Z','Y').to_euler(); cd.sensor_fit='VERTICAL'; plan=name.startswith('plan'); cd.type='ORTHO' if plan else 'PERSP'
+    if plan: cd.ortho_scale=fov; cd.clip_start=eye[1]-CUT   # a floor plan: cut through the walls and look straight down
+    else: cd.angle=math.radians(fov); cd.clip_start=.02
     S.render.resolution_x,S.render.resolution_y=W_,H_; c.samples=spp; S.view_settings.exposure=ex; S.render.filepath=str(OUT/f'{name}.jpg'); bpy.ops.render.render(write_still=True)

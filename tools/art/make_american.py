@@ -1,4 +1,4 @@
-"""American furniture, appliances and leftovers for the New York apartment. make_house.py runs this and writes the collision boxes.
+"""American furniture, fittings and leftovers for the New York apartment. make_house.py runs this and writes the collision boxes.
 
 Coordinates are Unity's: x right, y up, z forward, in metres. Fronts face -z unless noted; sofas and chairs face +z.
 """
@@ -9,126 +9,6 @@ import numpy as np
 from mathutils import Vector, noise
 
 from make_models import curve, rnd, rot, vessel
-
-
-def shaker(m, x, y, w, h, z, mat, pull=None, metal="Brass"):
-    """A cabinet door or drawer front with a raised frame. "pull" is where the handle goes: (dx, dy, vertical)."""
-    m.box((x, y, z), (w, h, .012), mat, .002)
-    r = min(.06, h * .28)
-    for s in (-1, 1):
-        m.box((x + s * (w / 2 - r / 2), y, z - .012), (r, h, .014), mat, .0025)
-        m.box((x, y + s * (h / 2 - r / 2), z - .012), (w - 2 * r, r, .014), mat, .0025)
-    if pull:
-        dx, dy, vertical = pull
-        a, b = ((0, -.065), (0, .065)) if vertical else ((-.065, 0), (.065, 0))
-        f = z - .019
-        m.tube([(x + dx + a[0], y + dy + a[1], f), (x + dx + a[0], y + dy + a[1], f - .03), (x + dx + b[0], y + dy + b[1], f - .03), (x + dx + b[0], y + dy + b[1], f)], .0055, metal, 12)
-
-
-# ---------- Kitchen ----------
-
-def kitchen_run(Piece):
-    """4.3 m of cabinets with a gas range and a farmhouse sink. Origin on the floor, in the middle."""
-    m = Piece("AmericanKitchen")
-    white = "CabinetWhite"
-    m.box((-1.65, .485, .01), (1.0, .75, .56), white, .002)
-    m.box((.88, .485, .01), (2.54, .75, .56), white, .002)
-    for x0, x1 in ((-2.15, -1.15), (-.39, 2.15)):
-        m.box(((x0 + x1) / 2, .055, .03), (x1 - x0 - .02, .11, .5), "BlackPlastic", .002)
-        m.solid(((x0 + x1) / 2, .43, 0), (x1 - x0, .86, .6))
-    # Butcher block counter, cut out around the sink
-    for x0, x1 in ((-2.17, -1.15), (-.39, .36), (1.14, 2.17)):
-        m.box(((x0 + x1) / 2, .88, -.02), (x1 - x0, .04, .64), "ButcherBlock", .005, 3)
-        m.solid(((x0 + x1) / 2, .88, -.02), (x1 - x0, .04, .64))
-    m.box((.75, .88, .22), (.78, .04, .16), "ButcherBlock", .003)
-    for x in (-1.9, -1.4):
-        shaker(m, x, .745, .49, .2, -.279, white, (0, 0, False))
-        shaker(m, x, .37, .49, .52, -.279, white, (.18 if x < -1.6 else -.18, .17, True))
-    for y, h in ((.745, .2), (.5, .27), (.23, .25)):
-        shaker(m, -.02, y, .72, h, -.279, white, (0, 0, False))
-    for x in (.555, .945):
-        shaker(m, x, .33, .385, .44, -.279, white, (.14 if x < .7 else -.14, .14, True))
-    # Dishwasher
-    m.box((1.46, .485, -.285), (.6, .74, .03), "Steel", .008, 3)
-    m.tube([(1.22, .79, -.3), (1.22, .79, -.345), (1.7, .79, -.345), (1.7, .79, -.3)], .01, "Steel", 14)
-    m.box((1.62, .84, -.301), (.09, .014, .002), "ClockGlow", 0)
-    shaker(m, 1.95, .485, .37, .73, -.279, white, (-.13, .26, True))
-    # Farmhouse sink with a tall tap
-    m.box((.75, .79, -.31), (.78, .25, .04), "Porcelain", .014, 4)
-    for x in (.375, 1.125):
-        m.box((x, .80, -.06), (.035, .23, .46), "Porcelain", .008, 3)
-    m.box((.75, .80, .15), (.78, .23, .03), "Porcelain", .008, 3)
-    m.box((.75, .70, -.07), (.74, .02, .42), "Porcelain", .004)
-    m.lathe([(0, .711), (.04, .711), (.04, .714), (0, .714)], "Steel", (.75, 0, -.07), 28)
-    m.solid((.75, .80, -.06), (.78, .23, .5))
-    arc = [(.75, .9, .22), (.75, 1.16, .22)] + [(.75, 1.16 + .09 * math.sin(a), .13 + .09 * math.cos(a)) for a in np.linspace(.2, math.pi, 12)] + [(.75, 1.05, .04)]
-    m.tube(arc, .012, "Steel", 16)
-    m.tube([(.75, 1.05, .04), (.75, .99, .04)], .017, "Steel", 16)
-    m.tube([(.83, .9, .22), (.83, .95, .22), (.88, .985, .22)], [.014, .009, .006], "Steel", 12)
-    m.solid((.75, 1.05, .16), (.05, .3, .18))
-
-    # Gas range with a back panel
-    m.block((-.77, .45, .0), (.755, .9, .62), "Steel", .006, 3)
-    m.box((-.77, .5, -.325), (.73, .56, .03), "Steel", .008, 3)
-    m.box((-.77, .5, -.343), (.5, .3, .008), "BlackGlass", .004)
-    m.tube([(-1.07, .745, -.335), (-1.07, .745, -.385), (-.47, .745, -.385), (-.47, .745, -.335)], .011, "Steel", 14)
-    m.box((-.77, .13, -.325), (.73, .15, .03), "Steel", .006, 3)
-    for i in range(5):
-        x = -1.05 + .14 * i
-        m.lathe([(0, 0), (.026, 0), (.022, .03), (0, .032)], "BlackPlastic", steps=24, matrix=rot(-90, at=(x, .845, -.31)))
-        m.box((x, .855, -.345), (.004, .022, .004), "WhitePlastic", 0)
-    m.box((-.77, .905, -.02), (.74, .012, .56), "BlackMetal", .003)
-    m.solid((-.77, .925, -.02), (.74, .05, .56))
-    for x in (-.96, -.58):
-        for z in (-.16, .12):
-            m.lathe([(0, .911), (.045, .911), (.045, .922), (.03, .93), (0, .93)], "BlackMetal", (x, 0, z), 28)
-            for a in range(4):
-                c, s = math.cos(a * math.pi / 2 + .785), math.sin(a * math.pi / 2 + .785)
-                m.tube([(x + .035 * c, .945, z + .035 * s), (x + .13 * c, .945, z + .13 * s)], .006, "BlackMetal", 8)
-        m.tube([(x - .15, .945, -.29), (x + .15, .945, -.29), (x + .15, .945, .25), (x - .15, .945, .25), (x - .15, .945, -.29)], .007, "BlackMetal", 8)
-    m.block((-.77, 1.0, .285), (.755, .2, .05), "Steel", .008, 3)
-    m.box((-.77, 1.02, .258), (.2, .06, .004), "BlackGlass", 0)
-    m.box((-.77, 1.02, .2555), (.08, .025, .002), "ClockGlow", 0)
-
-    # Wall cabinets and the microwave over the range
-    for x0, x1, y0, y1 in ((-2.15, -1.15, 1.46, 2.36), (-1.15, -.39, 1.98, 2.36), (-.39, .35, 1.46, 2.36)):
-        c = ((x0 + x1) / 2, (y0 + y1) / 2, .15)
-        m.block(c, (x1 - x0, y1 - y0, .33), white, .002)
-        n = 2
-        w = (x1 - x0) / n
-        for i in range(n):
-            shaker(m, x0 + w * (i + .5), c[1], w - .008, y1 - y0 - .008, -.021, white, ((w / 2 - .035) * (1 if i == 0 else -1), -(y1 - y0) / 2 + .12, True))
-        m.box((c[0], y1 + .03, .13), (x1 - x0 + .03, .06, .39), white, .012, 3)
-    m.block((-.77, 1.72, .12), (.755, .42, .4), "Steel", .008, 3)
-    m.box((-.86, 1.72, -.085), (.54, .36, .014), "BlackGlass", .004)
-    m.box((-.47, 1.72, -.085), (.14, .38, .012), "BlackPlastic", .003)
-    m.box((-.47, 1.85, -.0925), (.09, .035, .002), "ClockGlow", 0)
-    for r in range(4):
-        for c in range(3):
-            m.box((-.5 + .03 * c, 1.76 - .045 * r, -.0925), (.018, .022, .002), "Rubber", 0)
-    m.tube([(-.57, 1.56, -.09), (-.57, 1.56, -.13), (-.57, 1.88, -.13), (-.57, 1.88, -.09)], .009, "Steel", 12)
-    # Open shelf over the sink, for things that should not be up there with a cat in the house
-    m.block((1.25, 1.6, .15), (1.8, .04, .3), "ButcherBlock", .004, 3)
-    for x in (.5, 1.25, 2.0):
-        m.tube([(x, 1.57, .03), (x, 1.57, .28), (x, 1.44, .29)], .0075, "BlackMetal", 12)
-    m.export()
-
-    m = Piece("Refrigerator")   # French doors over a freezer drawer
-    m.block((0, .9, .02), (.9, 1.78, .68), "Steel", .01, 3)
-    for s in (-1, 1):
-        m.box((s * .226, 1.27, -.355), (.446, 1.02, .06), "Steel", .012, 4)
-        m.tube([(s * .035, .87, -.384), (s * .035, .87, -.43), (s * .035, 1.6, -.43), (s * .035, 1.6, -.384)], .011, "Steel", 14)
-    m.box((0, .4, -.355), (.898, .68, .06), "Steel", .012, 4)
-    m.tube([(-.36, .67, -.384), (-.36, .67, -.43), (.36, .67, -.43), (.36, .67, -.384)], .011, "Steel", 14)
-    m.box((-.24, 1.3, -.387), (.2, .34, .006), "BlackGlass", .004)
-    m.box((-.24, 1.25, -.3885), (.15, .18, .006), "SinkShadow", .003)
-    m.box((-.24, 1.42, -.3915), (.1, .02, .002), "ClockGlow", 0)
-    m.picture((.24, 1.42, -.3865), .17, .23, "PrintBoss")
-    m.picture((.2, 1.12, -.3865), .2, .13, "PrintSkyline")
-    m.box((.33, 1.17, -.386), (.09, .13, .001), "FeltYellow", 0)
-    for x, y, c in ((.24, 1.53, "RedPlastic"), (.2, 1.18, "BookNavy"), (.33, 1.23, "FeltTeal")):
-        m.lathe([(0, 0), (.011, 0), (.011, .006), (0, .007)], c, steps=18, matrix=rot(-90, at=(x, y, -.387)))
-    m.export()
 
 
 # ---------- Living room ----------
@@ -244,6 +124,9 @@ def fittings(Piece):
     m.box((.2, .18, -.193), (.09, .24, .006), "SinkShadow", .002)
     for y in (.13, .22):
         m.lathe([(0, 0), (.02, 0), (.017, .02), (0, .02)], "WhitePlastic", steps=20, matrix=rot(-90, at=(.2, y, -.196)))
+    for s in (-1, 1):   # folding side panels fill up the rest of the window
+        for i in range(5):
+            m.box((s * (.289 + .021 * i), .18, .1 + .004 * (i % 2)), (.02, .36, .012), "WhitePaint", .001)
     m.export()
 
     for name, art, w, h in (("FrameTransit", "PrintTransit", .72, .96), ("FrameSkyline", "PrintSkyline", .9, .6)):
@@ -265,28 +148,6 @@ def fittings(Piece):
 
 
 # ---------- Bedroom and bathroom ----------
-
-def closet(Piece):
-    """Built-in closet with louvred bifold doors."""
-    m = Piece("Closet")
-    m.block((0, 1.2, 0), (1.8, 2.4, .6), "WhitePaint", .003)
-    for i in range(4):
-        x = -.63 + .42 * i
-        for sx in (-1, 1):
-            m.box((x + sx * .18, 1.05, -.318), (.05, 2.06, .03), "WhitePaint", .003)
-        for y in (.06, 1.05, 2.04):
-            m.box((x, y, -.318), (.32, .08, .03), "WhitePaint", .003)
-        for k in range(40):
-            y = .13 + .0465 * k
-            if abs(y - 1.05) > .05:
-                m.box((0, 0, 0), (.32, .038, .005), "WhitePaint", 0, matrix=rot(x=-38, at=(x, y, -.316)))
-        if i in (1, 2):
-            m.lathe([(0, 0), (.012, 0), (.016, .02), (0, .026)], "Brass", steps=18, matrix=rot(-90, at=(x + (.18 if i == 1 else -.18), 1.0, -.333)))
-    for x in (-.9, .9):
-        m.box((x, 1.08, -.31), (.1, 2.16, .05), "WhitePaint", .005)
-    m.box((0, 2.18, -.31), (1.95, .12, .05), "WhitePaint", .006)
-    m.export()
-
 
 def bed(Piece):
     """Queen size, with a tufted headboard on the +z side and more pillows than anyone needs."""
@@ -461,10 +322,8 @@ def props(Piece):
 
 
 def build(Piece):
-    kitchen_run(Piece)
     seating(Piece)
     fittings(Piece)
-    closet(Piece)
     bed(Piece)
     bath(Piece)
     props(Piece)

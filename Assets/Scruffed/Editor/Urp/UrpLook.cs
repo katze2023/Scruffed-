@@ -21,6 +21,7 @@ public static class UrpLook
             pipeline.msaaSampleCount = 4;
             pipeline.supportsHDR = true;
             EditorUtility.SetDirty(pipeline);
+            UseForwardPlus(pipeline);
         }
 
         AssetDatabase.DeleteAsset(profilePath);
@@ -45,6 +46,22 @@ public static class UrpLook
         Volume volume = new GameObject("Look").AddComponent<Volume>();
         volume.isGlobal = true;
         volume.sharedProfile = profile;
+    }
+
+    /// The walls are one big mesh, and the plain forward renderer only gives a mesh eight lights. Forward+ has no such limit.
+    static void UseForwardPlus(UniversalRenderPipelineAsset pipeline)
+    {
+        SerializedProperty list = new SerializedObject(pipeline).FindProperty("m_RendererDataList");
+        for (int i = 0; list != null && i < list.arraySize; i++)
+        {
+            Object renderer = list.GetArrayElementAtIndex(i).objectReferenceValue;
+            if (renderer == null) continue;
+            SerializedObject data = new SerializedObject(renderer);
+            SerializedProperty mode = data.FindProperty("m_RenderingMode");
+            if (mode == null || mode.intValue == (int)RenderingMode.ForwardPlus) continue;
+            mode.intValue = (int)RenderingMode.ForwardPlus;
+            data.ApplyModifiedProperties();
+        }
     }
 
     static T Add<T>(VolumeProfile profile) where T : VolumeComponent

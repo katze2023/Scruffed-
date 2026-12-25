@@ -13,7 +13,7 @@ public static partial class RoomBuilder
     const string Root = "Assets/Scruffed";
     const string ScenePath = Root + "/Scenes/House.unity";
     static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
-    static readonly List<Vector4> mapShapes = new List<Vector4>();
+    static readonly List<Vector4> mapFloors = new List<Vector4>(), mapWalls = new List<Vector4>(), mapFurniture = new List<Vector4>();
 
     [MenuItem("Scruffed/Build House")]
     public static void Build()
@@ -31,15 +31,17 @@ public static partial class RoomBuilder
         Directory.CreateDirectory(Root + "/Materials");
         AssetDatabase.Refresh();
         materials.Clear();
-        mapShapes.Clear();
+        mapFloors.Clear();
+        mapWalls.Clear();
+        mapFurniture.Clear();
 
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         MixPaints();
         BuildLighting();
         BuildHouse();
         PlaceProps();
-        CatController cat = BuildCat(new Vector3(-0.3f, 0.03f, -2.2f));
-        OwnerBrain owner = BuildOwner(new Vector3(1.2f, 0.03f, 2.3f), cat);
+        CatController cat = BuildCat(new Vector3(3f, 0.03f, 1.2f));
+        OwnerBrain owner = BuildOwner(new Vector3(3.6f, 0.03f, -2.1f), cat);
         BuildGame(cat, owner);
 
         AssetDatabase.SaveAssets();
@@ -162,11 +164,10 @@ public static partial class RoomBuilder
     /// Every material name used by the models in tools/art.
     static void MixPaints()
     {
-        Surface("FloorOak", "FFFFFF", 1f, "FloorOak", 0.8f);
         Surface("Walnut", "9A6A48", 0.9f, "Wood", 0.5f);
         Surface("Oak", "E0B88C", 0.85f, "Wood", 0.5f);
-        Surface("Wall", "EFEBE2", 1f, "Plaster", 0.35f);
-        Surface("Ceiling", "F4F1EA", 0.7f, "Plaster", 0.3f);
+        Surface("Wall", "F1EEE7", 1f, "Plaster", 0.12f);
+        Surface("Ceiling", "F5F3EE", 0.7f, "Plaster", 0.1f);
         Surface("WhitePaint", "F1EEE7", 0.55f);
         Surface("Tiles", "FFFFFF", 1f, "Tiles", 0.7f);
         Surface("Quartz", "FFFFFF", 1f, "Quartz");
@@ -217,9 +218,9 @@ public static partial class RoomBuilder
         MakeGlow(Surface("Bulb", "FFE2B0", 0.5f), 6f);
 
         // The rest of the house
-        Surface("WallBed", "C9CDC4", 1f, "Plaster", 0.35f);
-        Surface("WallCat", "E6CFC0", 1f, "Plaster", 0.35f);
-        Surface("WallStudy", "8FA3A0", 1f, "Plaster", 0.35f);
+        Surface("WallBed", "D2CFC6", 1f, "Plaster", 0.12f);
+        Surface("WallCat", "E6CFC0", 1f, "Plaster", 0.12f);
+        Surface("WallStudy", "51676A", 1f, "Plaster", 0.12f);
         Surface("PlayMat", "FFFFFF", 1f, "PlayMat", 0.5f);
         Surface("Cork", "FFFFFF", 1f, "Cork");
         Surface("GlobeMap", "FFFFFF", 1f, "GlobeMap");
@@ -245,7 +246,7 @@ public static partial class RoomBuilder
 
         // New York
         Surface("Brick", "FFFFFF", 1f, "Brick", 0.9f);
-        Surface("WallBath", "B9CBD0", 1f, "Plaster", 0.35f);
+        Surface("WallBath", "B9CBD0", 1f, "Plaster", 0.12f);
         Surface("HexFloor", "FFFFFF", 1f, "HexFloor", 0.5f);
         Surface("DoorPaint", "2E3B36", 0.5f);
         Surface("RustyBlack", "26211F", 0.25f, null, 0f, 0.3f);
@@ -259,7 +260,6 @@ public static partial class RoomBuilder
         Surface("WaterTower", "7A5A40", 0.4f, "Wood", 0.5f);
         Surface("TaxiYellow", "F2B21B", 0.7f);
         Surface("CabinetWhite", "F1EEE6", 0.55f);
-        Surface("ButcherBlock", "C98F56", 0.9f, "Wood", 0.4f);
         Surface("SectionalFabric", "A9A59C", 1f, "Fabric", 0.9f);
         Surface("Plaid", "FFFFFF", 1f, "Plaid", 0.8f);
         Surface("Leather", "7A4526", 1f, "Leather", 0.8f);
@@ -272,6 +272,20 @@ public static partial class RoomBuilder
         Surface("PrintPizza", "FFFFFF", 1f, "PrintPizza");
         Surface("PrintDonuts", "FFFFFF", 1f, "PrintDonuts");
         MakeTransparent(Surface("WineGlass", "1D3A22", 0.94f), 0.88f);
+
+        // The renovation
+        Surface("Herringbone", "FFFFFF", 1f, "Herringbone", 0.6f);
+        Surface("Terrazzo", "FFFFFF", 1f, "Terrazzo", 0.4f);
+        Surface("Slate", "3B3D40", 0.45f);
+        Surface("Charred", "3A2A20", 0.5f, "Wood", 0.8f);
+        Surface("RugBerber", "FFFFFF", 1f, "RugBerber", 1f);
+        Surface("RugAbstract", "FFFFFF", 1f, "RugAbstract", 1f);
+        Surface("RugRunner", "FFFFFF", 1f, "RugRunner", 0.8f);
+        Surface("PrintRestroom", "FFFFFF", 1f, "PrintRestroom");
+        MakeScreen(Surface("Flames", "FFFFFF", 0.2f, "Flames"), 2.2f);
+        MakeGlow(Surface("Ember", "FF5A1E", 0.1f), 1.6f);
+        MakeGlow(Surface("Downlight", "FFEAC8", 0.4f), 2.6f);
+        MakeTransparent(Surface("FrostedGlass", "EDF3F4", 0.35f), 0.82f);
     }
 
     /// Puts one of the models from Assets/Scruffed/Models into the scene and gives it our materials.
@@ -303,7 +317,7 @@ public static partial class RoomBuilder
     }
 
     /// An invisible box the cat can stand on or bump into.
-    static void Solid(string name, Transform parent, Vector3 position, Vector3 size)
+    static GameObject Solid(string name, Transform parent, Vector3 position, Vector3 size)
     {
         GameObject o = new GameObject(name + " Collider");
         o.transform.SetParent(parent, false);
@@ -311,10 +325,13 @@ public static partial class RoomBuilder
         o.AddComponent<BoxCollider>().size = size;
         o.isStatic = true;
 
-        // Furniture big enough to matter also goes on the map.
-        Vector3 across = o.transform.rotation * new Vector3(size.x, 0f, 0f), along = o.transform.rotation * new Vector3(0f, 0f, size.z);
-        float width = Mathf.Abs(across.x) + Mathf.Abs(along.x), depth = Mathf.Abs(across.z) + Mathf.Abs(along.z);
-        if (width * depth > 0.1f && position.y < 1.6f && (width < 13.3f || depth < 1f)) mapShapes.Add(new Vector4(o.transform.position.x, o.transform.position.z, width, depth));
+        // Walls and furniture that is big enough to matter also go on the map.
+        Vector3 across = o.transform.rotation * new Vector3(size.x, 0f, 0f), along = o.transform.rotation * new Vector3(0f, 0f, size.z), p = o.transform.position;
+        float width = Mathf.Abs(across.x) + Mathf.Abs(along.x), depth = Mathf.Abs(across.z) + Mathf.Abs(along.z), bottom = p.y - size.y * 0.5f;
+        if (name == "Floor" || name == "Ceiling" || bottom > 1.2f) return o;
+        if (name != "Wall" && width * depth > 0.1f) mapFurniture.Add(new Vector4(p.x, p.z, width, depth));
+        if (name == "Wall" && bottom < 0.1f) mapWalls.Add(new Vector4(p.x, p.z, width, depth));
+        return o;
     }
 
     static Transform Group(string name, Vector3 position, float angle = 0f)
@@ -508,7 +525,11 @@ public static partial class RoomBuilder
         missions.marker = holder;
         missions.deskChore = desk;
         missions.bedChore = bed;
-        hud.mapShapes = mapShapes.ToArray();
+        hud.mapFloors = mapFloors.ToArray();
+        hud.mapWalls = mapWalls.ToArray();
+        hud.mapFurniture = mapFurniture.ToArray();
+        hud.houseMin = owner.houseMin = HouseMin;
+        hud.houseMax = owner.houseMax = HouseMax;
     }
 
     /// Film-like image settings. They live in their own assembly because they only compile when URP is installed.

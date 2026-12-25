@@ -185,12 +185,16 @@ def furniture():
         items.append((m[1], float(m[2]), float(m[4]), float(m[5] or 0)))
     for m in re.finditer(rf'Build(Bookshelf|Chair)\(new Vector3\({number}, {number}, {number}\), {number}\)', source):
         items.append((m[1], float(m[2]), float(m[4]), float(m[5])))
-    for m in re.finditer(rf'Model\("(Rug\w*)", \w+, new Vector3\({number}, {number}, {number}\)(?:, {number})?\)\.transform\.localScale = new Vector3\({number}, 1f, {number}\)', source):
-        items.insert(0, (m[1], float(m[2]), float(m[4]), float(m[5] or 0), float(m[6]), float(m[7])))
+    vector = rf"new Vector3\({number}, {number}, {number}\)"
+    for m in re.finditer(rf'Model\("(Rug\w*)", \w+, {vector}(?:, {number})?\)(?:\.transform\.localScale = {vector})?', source):
+        w, d = {"Rug": (2.6, 2.2), "RugBerber": (3.0, 2.145), "RugAbstract": (2.7, 1.93), "RugRunner": (3.2, .8)}[m[1]]
+        items.insert(0, ("Rug", float(m[2]), float(m[4]), float(m[5] or 0), w / 2 * float(m[6] or 1), d / 2 * float(m[8] or 1)))
+    table = re.search(rf'Group\("Dining Table", {vector}, {number}\)', source)
+    items.append(("DiningTable", float(table[1]), float(table[3]), float(table[4])))
     for name, x, z, angle, *scale in items:
         with at(x, z, angle):
-            if name.startswith("Rug"):
-                w, d = 1.3 * scale[0], 1.1 * scale[1]
+            if name == "Rug":
+                w, d = scale
                 shape(-w, w, -d, d, .01, (.97, .95, .92))
                 shape(-w + .12, w - .12, -d + .12, d - .12, .01, None, 1)
             elif name == "Sectional":
@@ -198,6 +202,10 @@ def furniture():
                 shape(-1.36, -.52, -.51, 1.04, .06)
                 for q in ((-1.18, -.5), (-.5, .33), (.33, 1.18)):
                     shape(q[0], q[1], -.27, .95 if q[0] < -1 else .43, .05, None)
+            elif name == "DiningTable":
+                shape(-.85, .85, -.475, .475, .03)
+            elif name == "Bookshelf":
+                shape(-.8, .8, -.17, .17, 0)
             elif name == "Recliner":
                 shape(-.46, .46, -.44, .44, .12)
                 shape(-.28, .28, -.2, .46, .07, None)
@@ -215,7 +223,7 @@ def furniture():
                 shape(-.4, .4, -.35, .35, .04)
                 for q in ((-.2, -.14), (.2, .14), (-.24, .16)):
                     ring(*q, .2, None, None)
-            elif name in boxes and name not in ("AmericanKitchen", "Kitchen", "Refrigerator", "Island", "Bathtub", "Toilet", "Vanity", "LaundryStack", "DoorLeaf", "DoorLeafSmall", "MedicineCabinet", "Shower", "Wardrobe", "ChimneyBreast"):
+            elif name in boxes and name not in ("AmericanKitchen", "Kitchen", "Refrigerator", "Island", "Bathtub", "Toilet", "Vanity", "LaundryStack", "DoorLeaf", "DoorLeafSmall", "MedicineCabinet", "Shower", "Wardrobe", "CoatCloset", "ChimneyBreast", "AlcoveNorth", "AlcoveSouth", "WindowUnit"):
                 x0, x1, z0, z1 = boxes[name]
                 shape(x0, x1, z0, z1, .02)
 
@@ -318,7 +326,7 @@ for axis, at_, start, end, thick, holes in WALLS:
         elif kind == "flap":
             ink(ACCENT, 3)
             rect(*along(a, b, -.012, .012), ACCENT, False)
-        elif kind == "closet":
+        elif kind == "closet" and at_ > 0:   # the cat has taken the doors off the other one
             ink(INK, 1.8)
             m = (a + b) / 2
             rect(*along(a, m + .04, .005, .035), (1, 1, 1))
@@ -363,6 +371,8 @@ for name, x, z, width, closed, now in DOORS:
 LABELS = {   # where the label goes, if not in the middle
     "Living room": (5.1, 2.75), "Kitchen and dining": (4.9, -2.35), "Study": (-1.62, 2.75), "Primary bedroom": (-5.2, 2.75), "Cat room": (-3.8, -3.35),
     "Gallery": (1.05, -2.1), "Hall": (-3.65, -.42), "Primary bath": (-6.55, -3.62), "Hall bath": (-.72, -2.4), "Laundry": (-.72, -4.3), "Dressing": (-6.62, -.36)}
+if "--furnished" in sys.argv:   # find a quiet spot between the furniture
+    LABELS.update({"Living room": (1.5, 1.98), "Kitchen and dining": (3.62, -2.3), "Study": (-1.3, 1.52), "Primary bedroom": (-5.55, 4.6), "Cat room": (-4.72, -3.25)})
 for name, (x0, x1, z0, z1, *_) in ROOMS.items():
     lx, lz = LABELS.get(name, ((x0 + x1) / 2, (z0 + z1) / 2))
     small = (x1 - x0) * (z1 - z0) < 8

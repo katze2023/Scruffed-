@@ -1,0 +1,10 @@
+DoorLeaf|-4.69 0 0.3|198
+DoorLeaf|-2.95 0 0.3|180
+DoorLeaf|-2.29 0 -1.19|0
+DoorLeafSmall|-6.19 0 -1.19|0
+DoorLeafSmall|-0.42 0 -1.19|0
+DoorLeafSmall|-0.12 0 -4.85|90
+GlassDoor|-0.06 0 2.52|270
+GlassDoorPanes|-0.06 0 2.52|270
+GlassDoor|-0.06 0 3.88|270
+GlassDoorPanes|-0.06 0 3.88|270
