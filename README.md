@@ -6,14 +6,25 @@ A two-player household comedy: one player is the cat, the other is the owner. Th
 
 > **scruffed** *(adj.)*: picked up by the back of the neck, usually moments before being given medicine.
 
-![The room, seen from behind the cat](docs/preview-room.jpg)
+![The owner chasing the cat](docs/preview-chase.jpg)
+![Caught by the scruff](docs/preview-scruffed.jpg)
 ![The cat](docs/preview-cat.jpg)
 
-*Previews rendered in Blender from the game's own models, materials and poses. In-engine screenshots will replace them.*
+*Previews rendered in Blender from the game's own models, materials, poses and HUD code. In-engine screenshots will replace them.*
 
 ## Status
 
-Early prototype, in active development. Right now it is single-player: a furry, fully animated cat, a furnished room and 23 things to knock over. It has not been tested inside Unity yet, so lighting and materials may need tuning. Sounds are generated in code as placeholders.
+Early prototype, in active development. Right now it is single-player: you are the cat, and the computer plays the owner. The game logic has been tested in a simulation outside Unity, but the project has not been run inside Unity yet, so expect some tuning. Sounds are generated in code as placeholders.
+
+## How it plays
+
+An open-world crime game, except that the world is one apartment and the criminal is a cat.
+
+- **Free roam and missions.** Wander, wreck things, or step into a glowing marker to start a job: *The Vase Job*, *Breakfast Heist*, *Something Is Up* and *Scorched Earth*.
+- **Anger stars.** The owner reacts to what he knows. Smash a vase in front of him and he comes after you. Do it out of sight and he only investigates the noise, unless he finds you next to the pieces.
+- **Hiding.** Sit still behind a curtain or in a corner to vanish. He does check hiding spots. For small crimes, sitting still and looking innocent also works.
+- **Getting scruffed.** If he grabs you, mash Space to wriggle free before you lose treats and dignity.
+- **Slapstick.** Things you knock over stay on the floor, and he can trip over them while running.
 
 ## Planned gameplay
 
@@ -39,8 +50,8 @@ The cat is never told what the owner is up to and has to work it out from what t
 | Input | Action |
 |---|---|
 | WASD | Move |
-| Shift | Run |
-| Space | Jump |
+| Shift | Run (uses stamina) |
+| Space | Jump, or wriggle when caught |
 | Left click | Swipe |
 | Q | Meow |
 | R | Restart |
@@ -53,11 +64,16 @@ Everything lives in `Assets/Scruffed`.
 | File | Purpose |
 |---|---|
 | `Scripts/CatController.cs` | Movement, jumping and swiping, plus the game feel settings |
-| `Scripts/CatRig.cs` | Bone animation written in code: walk, gallop, jump, swipe, meow, tail and ears |
+| `Scripts/OwnerBrain.cs` | The owner: sight, hearing, anger, chasing, searching and grabbing |
+| `Scripts/PathGrid.cs` | Path finding around the furniture |
+| `Scripts/HidingSpot.cs` | Places where a still cat cannot be seen |
+| `Scripts/MissionDirector.cs` | Missions, markers and time limits |
+| `Scripts/BoneRig.cs`, `CatRig.cs`, `OwnerRig.cs` | Character animation written in code |
 | `Scripts/CatCamera.cs` | Follow camera |
 | `Scripts/CatVoice.cs` | The meow button |
 | `Scripts/Toppleable.cs` | Props that fall over and shatter |
-| `Scripts/GameManager.cs` | Score, combos and on-screen text |
+| `Scripts/GameManager.cs` | Treats, combos, messages and slow motion |
+| `Scripts/Hud.cs` | Map, stars, mission text, subtitles and banners |
 | `Scripts/SoundSynth.cs` | Placeholder sounds generated in code |
 | `Scripts/GameInput.cs` | Keyboard and mouse bindings |
 | `Editor/RoomBuilder.cs` | The menu that builds the room, materials, lighting and the cat |
@@ -72,6 +88,7 @@ pip install bpy numpy opencv-python scikit-image pillow
 python tools/art/make_textures.py
 python tools/art/make_models.py
 python tools/art/make_cat.py
+python tools/art/make_owner.py
 ```
 
 ## Roadmap
@@ -79,9 +96,9 @@ python tools/art/make_cat.py
 - [x] Playable cat and a room to wreck
 - [x] Realistic models, materials and lighting
 - [ ] First test in Unity and movement tuning
-- [ ] The owner
+- [x] The owner, anger stars, hiding and the first missions
 - [ ] Two-player networking
-- [ ] Medicine mission
+- [ ] Second player as the owner, with a full medicine mission
 - [ ] Dinner, bath, brushing and nail trim missions
 
 ---
@@ -90,10 +107,12 @@ python tools/art/make_cat.py
 
 **Scruffed**, bir oyuncunun kediyi, diğerinin sahibini oynadığı iki kişilik bir ev komedisi. Sahibin yapılacak işleri var, kedinin ise başka planları. Oyunun adı "ensesinden yakalanmış" anlamına geliyor.
 
-**Durum:** Geliştirmenin başındayız. Şimdilik tek kişilik: tüylü ve hareketli bir kedi, eşyalı bir oda ve devrilecek 23 eşya var. Henüz Unity içinde denenmedi, ışık ve malzemeler ayar isteyebilir. Sesler geçici. Yukarıdaki görseller Blender önizlemesidir. Bütün modeller ve dokular bu proje için `tools/art` içindeki kodlarla üretildi.
+**Nasıl oynanıyor:** Açık dünya suç oyunu gibi, ama dünya tek bir ev, suçlu da bir kedi. Serbestçe dolaş, ortalığı dağıt ya da parlayan işarete girip görev başlat. Sahip gördüğüne ve anladığına göre kızar: gözünün önünde vazo kırarsan kovalar, görmediyse yalnızca sesi araştırır. Perde arkasında kıpırdamadan durursan saklanırsın. Yakalanırsan Boşluk tuşuna hızla basarak kurtulmaya çalış.
+
+**Durum:** Geliştirmenin başındayız. Şimdilik tek kişilik: kediyi sen, sahibi bilgisayar oynuyor. Oyun mantığı Unity dışında bir simülasyonla denendi, ama proje henüz Unity içinde çalıştırılmadı. Sesler geçici. Yukarıdaki görseller Blender önizlemesidir. Bütün modeller ve dokular bu proje için `tools/art` içindeki kodlarla üretildi.
 
 **Çalıştırma:** Unity 6.3 LTS ile 3D (URP) şablonunda bir proje aç, bu deponun `Assets` klasörünün içindekileri projenin `Assets` klasörüne kopyala, üst menüden **Scruffed > Build Room**'u seç ve **Play**'e bas.
 
 **Tuşlar:** WASD yürü, Shift koş, Boşluk zıpla, sol tık pati at, Q miyavla, R baştan başla, Esc fareyi bırak.
 
-**Sırada:** Unity'de ilk deneme, sahip karakteri, iki oyunculu bağlantı ve ilaç görevi.
+**Sırada:** Unity'de ilk deneme, ardından sahibi ikinci bir oyuncunun yönetmesi ve çevrim içi bağlantı.
