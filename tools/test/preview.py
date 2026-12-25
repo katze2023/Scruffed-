@@ -1,7 +1,8 @@
 """Renders the dumped scene in Blender, roughly the way URP would light it.
 
-Run run.sh first. With STUDIO=1 only the two characters appear, in front of a plain backdrop. The pose 'rest' puts the cat
+Run run.sh first. With STUDIO=1 only the two characters appear, in front of a plain backdrop. ORIGIN='3,0,-2.5' moves that point to the middle of the studio. The pose 'rest' puts the cat
 at the origin and the owner at x = -1, and FACE='Open=1;Smile=.5' gives them an expression. Each shot is (name, pose, eye, look at, field of view, width, height, samples, exposure):
+A tenth value is a point to follow, for film.py.
 python tools/test/preview.py "[('room', 'idle', (0, 1, -3.4), (0, .4, -1.2), 58, 960, 540, 10, -.4)]"
 """
 import os,sys,math,numpy as np,bpy
@@ -55,7 +56,7 @@ def build(m):
         gt=N('ShaderNodeMath'); gt.operation='GREATER_THAN'; K(t.outputs[1],gt.inputs[0]); gt.inputs[1].default_value=float(p['_Cutoff']); tr=N('ShaderNodeBsdfTransparent'); mx=N('ShaderNodeMixShader'); K(gt.outputs[0],mx.inputs[0]); K(tr.outputs[0],mx.inputs[1]); K(last,mx.inputs[2]); last=mx.outputs[0]
     if n=='Ceiling' and os.environ.get('NO_CEILING'): last=N('ShaderNodeBsdfTransparent').outputs[0]   # for floor plans
     K(last,out.inputs[0])
-STUDIO=os.environ.get('STUDIO'); face=lambda t:{k.split('=')[0]:float(k.split('=')[1]) for k in t.split(';') if k}
+STUDIO=os.environ.get('STUDIO'); MOVE=np.array([float(x) for x in os.environ.get('ORIGIN','0,0,0').split(',')]); face=lambda t:{k.split('=')[0]:float(k.split('=')[1]) for k in t.split(';') if k}
 faces={l.split('|')[0]:face(l.rstrip('\n').split('|')[1]) for l in open(OUT/'faces.txt')} if (OUT/'faces.txt').exists() else {}
 for l in open(OUT/'motion_faces.txt') if (OUT/'motion_faces.txt').exists() else []: faces.setdefault(l.split('|')[0],face(l.rstrip('\n').split('|')[1]))
 faces['rest']=face(os.environ.get('FACE',''))
@@ -93,8 +94,11 @@ for l in L:
         o=bpy.data.objects.new('x',d); o.matrix_world=M; (bottle.append(o) if 'PillBottle' in f else None); o.visible_shadow=not any(n in f for n in ('Panes','City','Court')); S.collection.objects.link(o)
 for m in bpy.data.materials: build(m)
 print('unused materials:',sorted(set(defs)-used-{'Sky'}))
+GRID=None
 if STUDIO:
-    me=bpy.data.meshes.new('b'); bw=[(x,y,0) for x,y in ((-6,-3),(6,-3),(6,5),(-6,5))]+[(-6,5,6),(6,5,6)]; me.from_pydata(bw,[],[(0,1,2,3),(3,2,5,4)]); mt=bpy.data.materials.new('Backdrop'); mt.use_nodes=True; mt.node_tree.nodes['Principled BSDF'].inputs[0].default_value=(.42,.43,.45,1); mt.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.8; me.materials.append(mt); o=bpy.data.objects.new('b',me); S.collection.objects.link(o)
+    me=bpy.data.meshes.new('b'); bw=[(x,y,z) for z in (0,6) for x,y in ((-6,-6),(6,-6),(6,5),(-6,5))]; me.from_pydata(bw,[],[(0,1,2,3),(3,2,6,7),(1,5,6,2),(0,3,7,4),(0,4,5,1)]); wall=bpy.data.materials.new('Wall of the studio'); wall.use_nodes=True; wall.node_tree.nodes['Principled BSDF'].inputs[0].default_value=(.30,.31,.33,1); mt=bpy.data.materials.new('Backdrop'); mt.use_nodes=True; mt.node_tree.nodes['Principled BSDF'].inputs[0].default_value=(.42,.43,.45,1); mt.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.8; me.materials.append(mt); me.materials.append(wall); [setattr(f,'material_index',1) for f in list(me.polygons)[1:]]; o=bpy.data.objects.new('b',me); S.collection.objects.link(o)
+    if os.environ.get('TILES'):   # a floor of 25 cm tiles, to see whether feet slide
+        T=mt.node_tree; k=T.nodes.new('ShaderNodeTexChecker'); g=T.nodes.new('ShaderNodeNewGeometry'); GRID=T.nodes.new('ShaderNodeMapping'); k.inputs['Scale'].default_value=4; k.inputs['Color1'].default_value=(.40,.41,.43,1); k.inputs['Color2'].default_value=(.31,.32,.34,1); T.links.new(g.outputs['Position'],GRID.inputs['Vector']); T.links.new(GRID.outputs[0],k.inputs['Vector']); T.links.new(k.outputs[0],T.nodes['Principled BSDF'].inputs[0])
     for at,size,watt,col in (((-2.2,-2.6,2.9),1.6,150,(1,.94,.86)),((2.6,-1.6,1.8),1.8,60,(.82,.9,1)),((.6,2.6,2.8),1.2,130,(1,.97,.93))):   # key, fill and rim light
         d=bpy.data.lights.new('l','AREA'); d.size=size; d.energy=watt; d.color=col; o=bpy.data.objects.new('l',d); o.location=at; o.rotation_euler=(Vector(at)-Vector((0,0,.8))).to_track_quat('Z','Y').to_euler(); S.collection.objects.link(o)
 for l in L:
@@ -103,13 +107,16 @@ for l in L:
     if l[1]=='Directional': d.energy=I*math.pi; d.angle=.01; dr=(C@M).to_3x3()@Vector((0,0,1)); o.rotation_euler=(-dr).to_track_quat('Z','Y').to_euler()
     else: d.energy=I*4*math.pi*math.pi; d.shadow_soft_size=.02; d.specular_factor=.0; o.location=(C@M).translation; d.use_shadow=l[5]!='None'
 w=bpy.data.worlds.new('w'); S.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.55,.72,1,1); w.node_tree.nodes['Background'].inputs[1].default_value=1.6
-S.render.engine='CYCLES'; c=S.cycles; c.max_bounces=12; c.diffuse_bounces=0; c.glossy_bounces=2; c.transmission_bounces=2; c.transparent_max_bounces=40; c.use_denoising=True; c.use_adaptive_sampling=True; c.sample_clamp_indirect=3
+S.render.engine='CYCLES'; S.render.use_persistent_data=True; c=S.cycles; c.max_bounces=12; c.diffuse_bounces=0; c.glossy_bounces=2; c.transmission_bounces=2; c.transparent_max_bounces=40; c.use_denoising=True; c.use_adaptive_sampling=True; c.sample_clamp_indirect=3
 w.cycles_visibility.diffuse=False
 S.view_settings.view_transform='AgX'; S.view_settings.look='AgX - Medium High Contrast'; S.render.image_settings.file_format='JPEG'; S.render.image_settings.quality=92
 cd=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cd); S.collection.objects.link(co); S.camera=co; cd.clip_start=.02
 CUT=2.2
 def U2B(p): return Vector((-p[0],-p[2],p[1]))
-for name,pose,eye,at,fov,W_,H_,spp,ex in shots:
+for name,pose,eye,at,fov,W_,H_,spp,ex,*more in shots:
+    if more:   # a point to follow, and optionally the only character to draw
+        MOVE=np.array(more[0],float); [setattr(o,'hide_render',len(more)>1 and who!=more[1]) for o,U,W,who,keys in cat]
+        if GRID: GRID.inputs['Location'].default_value=(-MOVE[0],-MOVE[2],0)
     P=[[float(x) for x in s.split()] for s in poses['idle' if pose=='rest' else pose]]
     off={'Cat':0,'Owner':len(SK['Cat'])}
     for o,U,W,who,keys in cat:
@@ -119,7 +126,7 @@ for name,pose,eye,at,fov,W_,H_,spp,ex in shots:
         if pose=='rest': A=U+np.array(REST[who],float); sk=[]
         for i,s in enumerate(sk):
             if W[:,i].max()<=0: continue
-            h=np.array([float(x) for x in s[2].split()]); a=np.array(P[off[who]+i]); Rm=np.stack([a[3:6],a[6:9],a[9:12]],1); A+=W[:,i:i+1]*((U-h)@Rm.T+a[:3])
+            h=np.array([float(x) for x in s[2].split()]); a=np.array(P[off[who]+i]); Rm=np.stack([a[3:6],a[6:9],a[9:12]],1); A+=W[:,i:i+1]*((U-h)@Rm.T+a[:3]-MOVE)
         o.data.vertices.foreach_set('co',np.stack([-A[:,0],-A[:,2],A[:,1]],1).reshape(-1)); o.data.update()
     bt=bottle[-1]; bt.matrix_world=C@mat4(poses['idle' if pose=='rest' else pose][-1])@C.inverted(); bt.hide_render='bottle' not in name
     e,t=U2B(eye),U2B(at); co.location=e; co.rotation_euler=(e-t).to_track_quat('Z','Y').to_euler(); cd.sensor_fit='VERTICAL'; plan=name.startswith('plan'); cd.type='ORTHO' if plan else 'PERSP'

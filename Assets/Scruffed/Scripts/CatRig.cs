@@ -514,7 +514,7 @@ public class CatRig : BoneRig
             {
                 // It can lie on the floor, but not in it.
                 Vector3 along = (i < 7 ? tail[i + 1].restPoint : tail[7].restPoint * 2f - tail[6].restPoint) - tail[i].restPoint;
-                float droop = Mathf.Atan2(along.y, -along.z) * Mathf.Rad2Deg, room = (0.012f - Start(tail[i]).y) / along.magnitude;
+                float droop = Mathf.Atan2(along.y, -along.z) * Mathf.Rad2Deg, room = (0.012f - Joint(tail[i]).y) / along.magnitude;
                 height = Mathf.Max(height, Mathf.Asin(Mathf.Clamp(room, -1f, 1f)) * Mathf.Rad2Deg - droop);
             }
             Set(tail[i], Quaternion.Euler(height, heading, 0f));

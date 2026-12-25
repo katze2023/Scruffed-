@@ -77,7 +77,7 @@ public class OwnerRig : BoneRig
     Vector3 lastVelocity, slip;
     Quaternion lastRotation;
     bool awake;
-    readonly float[] mimic = new float[14];
+    readonly float[] mimic = new float[14], wish = new float[12];
     static readonly string[] Mimics = { "BrowsDown", "BrowsUp", "BrowsSad", "Wide", "Squint", "Open", "Pucker", "Smile", "Frown", "Snarl", "Press", "Stretch", "BlinkR", "BlinkL" };
     const int BrowsDown = 0, BrowsUp = 1, BrowsSad = 2, Wide = 3, Squint = 4, Open = 5, Pucker = 6, Smile = 7, Frown = 8, Snarl = 9, Press = 10, Stretch = 11;
 
@@ -376,7 +376,7 @@ public class OwnerRig : BoneRig
 
         // The head stays level while the body bends below it.
         Vector3 ahead = chest.turned * Vector3.forward;
-        float tilt = Mathf.Atan2(-ahead.y, new Vector2(ahead.x, ahead.z).magnitude) * Mathf.Rad2Deg, level = Mathf.Clamp(-tilt * 0.75f, -52f, 30f) * (1f - lie) * (1f - f.tip) ;
+        float tilt = Mathf.Atan2(-ahead.y, new Vector2(ahead.x, ahead.z).magnitude) * Mathf.Rad2Deg, level = Mathf.Clamp(-tilt * 0.75f, -52f, 30f) * (1f - lie) * (1f - f.tip);
         float nod = voice != null ? voice.Stress * 5f : 0f, pant = Mathf.Sin(breath + 0.6f) * effort * 2.5f;
         float curious = (m.mood == Mood.Curious ? 7f : 0f) + peek * 16f;
         Pose(neck, level * 0.45f + gaze.y * 0.35f + 3f + lie * 13f - f.tip * 22f + recoil * -5f, gaze.x * 0.36f, curious * 0.3f);
@@ -446,10 +446,9 @@ public class OwnerRig : BoneRig
         float inward = (-13f - sit * 1f + lie * 4f + run * -1f) * s;
         Quaternion a = chest.turned * Quaternion.Euler(upper, run * s * -8f, inward), b = a * Quaternion.Euler(elbow, run * s * -22f - sit * s * 20f, 0f);
         Pose(h.shoulder, 0f, 0f, Mathf.Sin(breath) * effort * s * -1.6f);
-        Vector3 joint = Start(h.upper), first = h.lower.restPoint - h.upper.restPoint, second = h.hand.restPoint - h.lower.restPoint;
+        Vector3 joint = Joint(h.upper), first = h.lower.restPoint - h.upper.restPoint, second = h.hand.restPoint - h.lower.restPoint;
         Vector3 hang = joint + a * first + b * second;
-        Quaternion loose = b * Quaternion.Euler(0f, 0f, 0f);
-        Vector3 hangAlong = loose * Quaternion.Inverse(h.unrest) * Vector3.forward, hangPalm = loose * Quaternion.Inverse(h.unrest) * Vector3.up;
+        Vector3 hangAlong = b * Quaternion.Inverse(h.unrest) * Vector3.forward, hangPalm = b * Quaternion.Inverse(h.unrest) * Vector3.up;
 
         busyWeight[i] = Ease(busyWeight[i], h.busy, rate * 0.8f, dt);
         float w = busyWeight[i];
@@ -463,7 +462,7 @@ public class OwnerRig : BoneRig
         {
             Set(h.upper, a);
             Set(h.lower, b);
-            Set(h.hand, loose);
+            Set(h.hand, b);
             h.smooth = hang;
             h.smoothAlong = hangAlong;
             h.smoothPalm = hangPalm;
@@ -471,7 +470,7 @@ public class OwnerRig : BoneRig
         else
         {
             Vector3 elbowOut = chest.turned * new Vector3(s * (0.55f + slide * 0.4f), -0.75f - 0.2f * Mathf.Clamp01(1.3f - h.smooth.y), -0.45f);
-            Reach(h.upper, h.lower, h.hand, Vector3.Lerp(hang, h.smooth, w), Vector3.Lerp(joint + a * first - Vector3.Lerp(joint, hang, 0.5f), elbowOut, w), chest.turned * Quaternion.Euler(0f, 0f, 0f));
+            Reach(h.upper, h.lower, h.hand, Vector3.Lerp(hang, h.smooth, w), Vector3.Lerp(joint + a * first - Vector3.Lerp(joint, hang, 0.5f), elbowOut, w), chest.turned);
             Quaternion aimed = Quaternion.LookRotation(Vector3.Lerp(hangAlong, h.smoothAlong, w), Vector3.Lerp(hangPalm, h.smoothPalm, w)) * h.unrest;
             Set(h.hand, aimed);
         }
@@ -580,7 +579,8 @@ public class OwnerRig : BoneRig
 
     void Mime(float dt, Motion m, Tumble f)
     {
-        float[] w = new float[12];
+        float[] w = wish;
+        System.Array.Clear(w, 0, w.Length);
         float t = m.temper;
         switch (m.mood)
         {

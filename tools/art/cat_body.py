@@ -243,7 +243,8 @@ def close_mouth(v, f):
     q = h[near].copy()
     q[:, 0] = np.abs(q[:, 0])
     upper[near], lower[near] = skull(q), mandible(jaw_space(q))
-    w = np.where(near, np.clip(.5 + (upper - lower) / .0050, 0, 1) * np.clip((h[:, 2] + .020) / .014, 0, 1), 0)
+    # The throat stays with the neck, otherwise closing the mouth would push it forward
+    w = np.where(near, np.clip(.5 + (upper - lower) / .0050, 0, 1) * np.clip((h[:, 2] + .016) / .016, 0, 1) * np.clip((.0050 - lower) / .0035, 0, 1), 0)
     w = mt.blur(w[:, None], f, 14)[:, 0]
     closed = v + (from_head(jaw_space(h)) - v) * w[:, None]
     return closed, w

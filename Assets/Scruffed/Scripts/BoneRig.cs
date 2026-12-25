@@ -77,7 +77,7 @@ public abstract class BoneRig : MonoBehaviour
     {
         Quaternion before = b.parent != null ? b.parent.turned : Quaternion.identity;
         b.turned = before * turn;
-        b.point = Start(b) + shift;
+        b.point = Joint(b) + shift;
         if (b.transform == null) return;
         b.transform.localRotation = b.toParent * turn * Quaternion.Inverse(b.toParent) * b.rest;
         b.transform.localPosition = b.restLocal + b.toParent * (Quaternion.Inverse(before) * shift) * b.scale;
@@ -90,7 +90,7 @@ public abstract class BoneRig : MonoBehaviour
     }
 
     /// Where a bone starts, now that its parents have moved.
-    protected static Vector3 Start(Bone b)
+    protected static Vector3 Joint(Bone b)
     {
         return b.parent != null ? b.parent.point + b.parent.turned * (b.restPoint - b.parent.restPoint) : b.restPoint;
     }
@@ -105,7 +105,7 @@ public abstract class BoneRig : MonoBehaviour
         Vector3 first = lower.restPoint - upper.restPoint, second = end.restPoint - lower.restPoint;
         float a = first.magnitude, b = second.magnitude;
         if (a < 1e-5f || b < 1e-5f) return;
-        Vector3 to = target - Start(upper);
+        Vector3 to = target - Joint(upper);
         float far = Mathf.Clamp(to.magnitude, Mathf.Abs(a - b) + 0.02f * a, (a + b) * 0.998f);
         Vector3 way = to.normalized, side = Vector3.ProjectOnPlane(bend, way).normalized;
         float cos = Mathf.Clamp((a * a + far * far - b * b) / (2f * a * far), -1f, 1f);

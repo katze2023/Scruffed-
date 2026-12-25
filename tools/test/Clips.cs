@@ -14,16 +14,17 @@ static class Clips{
   foreach(var g in GameObject.all.ToArray()) foreach(var c in g.comps.OfType<MonoBehaviour>().ToArray()) if(!(c is CatCamera))P.Call(c,"Start");
   catBones=File.ReadAllLines("skeleton.txt").Select(l=>Bone(rig.transform,l.Split('|')[0])).ToList(); ownerBones=File.ReadAllLines("skeleton_owner.txt").Select(l=>Bone(man.transform,l.Split('|')[0])).ToList();
   var kb=new Keyboard(); foreach(var f in typeof(Keyboard).GetFields().Where(f=>f.FieldType==typeof(B))){ var b=new B(); f.SetValue(kb,b); keys[f.Name]=b; } Keyboard.current=kb; Mouse.current=new Mouse{leftButton=new B(),delta=new V()}; Cursor.lockState=CursorLockMode.Locked;
-  var want=Environment.GetEnvironmentVariable("MOTION").Split(','); bool all=want[0]=="1"; float dt=1/60f; var steps=new List<string>();
+  var want=Environment.GetEnvironmentVariable("MOTION").Split(','); bool all=want[0]=="1"; float dt=1/60f; var steps=new List<string>(); int often=int.Parse(Environment.GetEnvironmentVariable("EVERY")??"0");
   using(var o=new StreamWriter("motion.txt")) using(var fo=new StreamWriter("motion_faces.txt")){
    // name, seconds, frames between records, start (x, z, angle), what happens at time t, and whether the owner plays along
-   Action<string,float,int,Vector3,Action<float,int>,bool> scene=(name,seconds,every,at,act,withOwner)=>{ if(!all&&!want.Contains(name))return;
+   Action<string,float,int,Vector3,Action<float,int>,bool> scene=(name,seconds,every,at,act,withOwner)=>{ if(!all&&!want.Contains(name))return; if(often>0)every=often;
     foreach(var k in keys.Values){k.isPressed=k.wasPressedThisFrame=false;} Mouse.current.leftButton.wasPressedThisFrame=false; typeof(CatController).GetField("stillTime",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,0f); if(cat.Held)cat.Drop(Vector3.zero);
-    cat.transform.position=new Vector3(at.x,.015f,at.y); cat.transform.rotation=Quaternion.Euler(0,at.z,0); cat.cameraTransform.rotation=Quaternion.Euler(18,at.z,0); typeof(CatController).GetField("horizontalVelocity",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,Vector3.zero); typeof(CatController).GetField("verticalVelocity",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,0f); if(cat.Sneaking)Tap("cKey"); rig.Regroup(); rig.Doing=CatRig.Idle.Stand; if(!withOwner)owner.Forgive();
+    cat.transform.position=new Vector3(at.x,.015f,at.y); cat.transform.rotation=Quaternion.Euler(0,at.z,0); cat.cameraTransform.rotation=Quaternion.Euler(18,at.z,0); typeof(CatController).GetField("horizontalVelocity",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,Vector3.zero); typeof(CatController).GetField("verticalVelocity",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,0f); typeof(CatController).GetProperty("Sneaking").GetSetMethod(true).Invoke(cat,new object[]{false}); rig.Regroup(); rig.Doing=CatRig.Idle.Stand; if(!withOwner)owner.Forgive();
     int n=0; for(int i=0;i<seconds*60;i++){ Time.time+=dt;Time.unscaledTime+=dt;Time.deltaTime=dt; foreach(var k in keys.Values)k.wasPressedThisFrame=false; Mouse.current.leftButton.wasPressedThisFrame=false; act(i*dt,i); if(withOwner)P.Call(owner,"Update"); P.Call(cat.GetComponent<CatVoice>(),"Update"); P.Call(cat,"Update");
      if(i%every==0){ o.WriteLine(Frame(name+"_"+(n++).ToString("000"),man.carried.transform)); fo.WriteLine(name+"_"+(n-1).ToString("000")+"|"+P.Faces()); } }
     steps.Add(name+" "+n); };
    Vector3 hall=new Vector3(1.05f,-4.6f,0), living=new Vector3(3f,-2.5f,0);
+   scene("gaits",5.4f,3,living,(t,i)=>{ cat.walkSpeed=t<1.4f?.8f:2.3f; Key("wKey",t<4.6f); Key("leftShiftKey",t>2.6f&&t<4.6f); },false); cat.walkSpeed=2.3f;
    scene("walk",2.2f,3,living,(t,i)=>{ Key("wKey",true); typeof(CatController).GetField("walkSpeed").SetValue(cat,.8f); if(i==131)cat.walkSpeed=2.3f; },false);
    scene("trot",2f,3,living,(t,i)=>{ cat.walkSpeed=2.3f; Key("wKey",t<1.6f); },false);
    scene("run",2.2f,2,living,(t,i)=>{ Key("wKey",true); Key("leftShiftKey",true); },false);
@@ -31,12 +32,13 @@ static class Clips{
    scene("turn",2.4f,3,living,(t,i)=>{ Key("wKey",t<1.1f||t>1.6f); Key("leftShiftKey",t<1.6f); Key("dKey",t>1.1f&&t<1.7f); },false);
    scene("jump",1.6f,2,living,(t,i)=>{ Key("wKey",true); if(i==30)Tap("spaceKey"); },false);
    scene("swipe",1f,2,living,(t,i)=>{ if(i==12)Mouse.current.leftButton.wasPressedThisFrame=true; },false);
+   scene("sit",9f,3,living,(t,i)=>{ if(i==0)typeof(CatController).GetField("stillTime",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,3f); if(i==200)typeof(CatController).GetField("stillTime",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,10.1f); if(i==400)typeof(CatController).GetField("stillTime",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cat,21.2f); },false);
    scene("idle",48f,30,living,(t,i)=>{},false);
    scene("meow",1.4f,3,living,(t,i)=>{ if(i==10)Tap("qKey"); },false);
    scene("hiss",1.8f,3,living,(t,i)=>{ if(i==0){ owner.transform.position=cat.transform.position+new Vector3(.3f,0,1.6f); owner.transform.rotation=Quaternion.Euler(0,180,0); owner.HearCrash(cat.transform.position,60);} if(i==14)Tap("qKey"); },true);
    scene("held",2.4f,3,living,(t,i)=>{ if(i==0){ owner.transform.position=new Vector3(3.6f,.03f,-2.1f); typeof(OwnerBrain).GetMethod("Go",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(owner,new object[]{OwnerBrain.State.Holding}); cat.PickUp(); } if(t>1.2f&&i%7==0)Tap("spaceKey"); },true);
    // The owner on his own: he walks where he is told and does what he is told
-   var go=typeof(OwnerBrain).GetMethod("Go",BindingFlags.NonPublic|BindingFlags.Instance); Action<string,float,int,Vector3,Func<float,int,Vector3>,Action<float,OwnerRig.Motion[]>> man2=(name,seconds,every,at,move,act)=>{ if(!all&&!want.Contains(name))return;
+   var go=typeof(OwnerBrain).GetMethod("Go",BindingFlags.NonPublic|BindingFlags.Instance); Action<string,float,int,Vector3,Func<float,int,Vector3>,Action<float,OwnerRig.Motion[]>> man2=(name,seconds,every,at,move,act)=>{ if(!all&&!want.Contains(name))return; if(often>0)every=often;
     man.transform.position=new Vector3(at.x,.015f,at.y); man.transform.rotation=Quaternion.Euler(0,at.z,0); cat.transform.position=new Vector3(at.x+.15f,.015f,at.y+.75f); var speed=0f; int n=0; var v=Vector3.zero;
     for(int i=-60;i<seconds*60;i++){ Time.time+=dt; Time.deltaTime=dt; float t=Mathf.Max(0,i*dt); var want2=move(t,i); var to=Quaternion.Euler(0,want2.z,0); if(i==-60)man.transform.rotation=to; man.transform.rotation=Quaternion.Slerp(man.transform.rotation,to,1-Mathf.Exp(-7*dt)); speed=Mathf.MoveTowards(speed,i<0?0:want2.x,(want2.x>speed?5f:9f)*dt); v=Vector3.MoveTowards(v,man.transform.forward*speed,(speed>2?11f:45f)*dt); man.transform.position=man.transform.position+v*dt;
      var m=new[]{new OwnerRig.Motion{velocity=v,fall=-1,slide=speed>2?Mathf.Clamp01(((v-man.transform.forward*speed).magnitude-.7f)/1.6f):0,cat=cat.transform.position+Vector3.up*.15f}}; act(t,m); P.Call(man.voice,"Update"); man.Animate(dt,m[0]); if(i>=0&&i%every==0){ o.WriteLine(Frame(name+"_"+(n++).ToString("000"),man.carried.transform)); fo.WriteLine(name+"_"+(n-1).ToString("000")+"|"+P.Faces()); } }
