@@ -1,0 +1,36 @@
+// Plays ten minutes with a scripted cat against the real owner AI and missions, then prints what happened.
+using System; using System.IO; using System.Linq; using System.Collections.Generic; using System.Reflection; using UnityEngine;
+static class Sim{
+ static void Set(object o,string p,object v){ var f=o.GetType().GetProperty(p); f.GetSetMethod(true).Invoke(o,new[]{v}); }
+ public static void Run(){
+  var cat=P.One<CatController>(); var owner=P.One<OwnerBrain>(); var game=P.One<GameManager>(); var mis=P.One<MissionDirector>(); var hud=P.One<Hud>();
+  foreach(var g in GameObject.all.ToArray()) foreach(var c in g.comps.OfType<MonoBehaviour>().ToArray()) if(!(c is CatRig)){ if(!(c is OwnerRig)||true) P.Call(c,"Awake"); }
+  foreach(var g in GameObject.all.ToArray()) foreach(var c in g.comps.OfType<HidingSpot>().ToArray()) P.Call(c,"OnEnable");
+  foreach(var g in GameObject.all.ToArray()) foreach(var c in g.comps.OfType<MonoBehaviour>().ToArray()) if(!(c is CatRig)&&!(c is CatCamera)) P.Call(c,"Start");
+  Action<string,string> icon=(f,nm)=>{ var t=(Texture2D)typeof(Hud).GetField(f,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(hud); File.WriteAllText(nm+".pgm","P2\n64 64\n255\n"+string.Join(" ",Enumerable.Range(0,4096).Select(i=>((int)(t.px[(63-i/64)*64+i%64].a*255)).ToString()))); }; icon("star","star"); icon("arrow","arrow"); icon("dot","dot");
+  var grid=typeof(OwnerBrain).GetField("grid",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(owner); var bl=(bool[])typeof(PathGrid).GetField("blocked",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(grid); int W=60;
+  Console.WriteLine("props "+game.Total+" map shapes "+hud.mapShapes.Length+" hiding "+HidingSpot.All.Count+" free cells "+bl.Count(b=>!b)+"/"+bl.Length);
+  for(int z=bl.Length/W-1;z>=0;z-=2)Console.WriteLine(string.Concat(Enumerable.Range(0,W).Select(x=>bl[z*W+x]?"#":".")));
+  // every chore, marker and hiding spot must be reachable from everywhere
+  var G=(PathGrid)grid; var path=new List<Vector3>(); int bad=0,n=0; var pts=owner.chores.Select(t=>t.position).Concat(HidingSpot.All.Select(h=>h.transform.position)).ToArray();
+  foreach(var a in pts)foreach(var b in pts){n++; if(!G.Find(a,b,path)){bad++;continue;} var e=path[path.Count-1]-b;e.y=0; if(e.magnitude>1.25f){Console.WriteLine("far from goal "+b.x+","+b.z+" by "+e.magnitude);bad++;}}
+  Console.WriteLine("paths "+n+" bad "+bad);
+  // play: the cat is steered by a simple script
+  var hv=typeof(CatController).GetField("horizontalVelocity",BindingFlags.NonPublic|BindingFlags.Instance); float dt=1/50f; var rnd=new System.Random(4); var seen=new Dictionary<string,float>(); var log=new List<string>(); OwnerBrain.State last=OwnerBrain.State.Chores; int stuck=0; Vector3 prev=owner.transform.position; string sub=null; string ban=null; float inFurniture=0;
+  Vector3 goal=new Vector3(0,0,0); float next=0; var cp=new List<Vector3>(); var names=GameObject.all.Where(g=>g.GetComponent<Toppleable>()!=null).ToList(); int k=0; UnityEngine.InputSystem.Keyboard.current=null;
+  for(int i=0;i<50*600;i++){ Time.time+=dt;Time.unscaledTime+=dt;Time.deltaTime=dt;
+   if(!cat.Held){ // wander, hide when wanted
+     if(Time.time>next){ next=Time.time+(owner.Stars>0?6f:4f); goal=owner.Stars>0?HidingSpot.All[rnd.Next(HidingSpot.All.Count)].transform.position:(mis.HasMarker&&rnd.Next(3)==0?mis.marker.position:pts[rnd.Next(pts.Length)]); }
+     var to=goal-cat.transform.position;to.y=0; float sp=owner.Stars>0?(cat.Exhausted?2.4f:4.2f):2.4f; Set(cat,"Stamina",Mathf.Clamp01(cat.Stamina+(sp>3&&to.magnitude>.2f?-dt/5:dt/6))); if(cat.Stamina<=0)Set(cat,"Exhausted",true);else if(cat.Stamina>.3f)Set(cat,"Exhausted",false);
+     var v=to.magnitude>.15f?to.normalized*sp:Vector3.zero; hv.SetValue(cat,v); cat.transform.position=cat.transform.position+v*dt; if(v.magnitude>0)cat.transform.rotation=Quaternion.LookRotation(v);
+     Set(cat,"Hidden",v.magnitude<.1f&&HidingSpot.At(cat.transform.position)!=null);
+     if(i%(50*9)==0&&names.Count>0&&owner.Stars==0){ var near=names.OrderBy(g=>(g.transform.position-cat.transform.position).magnitude).First(); names.Remove(near); game.OnToppled(near.name,"toppled",near.GetComponent<Toppleable>().points,near.transform.position);} }
+   P.Call(owner,"Update"); P.Call(mis,"Update");
+   if(cat.transform.position.y>.02f&&!cat.Held){var p=cat.transform.position;p.y=.015f;cat.transform.position=p;}
+   var key=owner.Mood.ToString(); seen[key]=(seen.ContainsKey(key)?seen[key]:0)+dt;
+   if(owner.Mood!=last){log.Add(Time.time.ToString("0.0")+" "+last+"->"+owner.Mood+" stars "+owner.Stars);last=owner.Mood;}
+   if(game.Subtitle!=sub){sub=game.Subtitle;log.Add(Time.time.ToString("0.0")+"   \""+sub+"\"");} if(game.BannerTitle+game.BannerText!=ban){ban=game.BannerTitle+game.BannerText;log.Add(Time.time.ToString("0.0")+" *** "+game.BannerTitle+": "+game.BannerText);}
+   var q0=owner.transform.position; foreach(var c in Physics.OverlapCapsule(q0+Vector3.up*.42f,q0+Vector3.up*1.5f,.14f)) if(c.attachedRigidbody==null){inFurniture+=dt;break;}
+  }
+  foreach(var l in log.Where(z=>z.Contains("***")))Console.WriteLine(l); Console.WriteLine("... "+log.Count+" events"); foreach(var s in seen)Console.WriteLine(s.Key+" "+s.Value.ToString("0")+"s"); Console.WriteLine("owner more than 8 cm into furniture "+inFurniture.ToString("0.0")+"s, toppled "+game.Toppled+", treats "+game.Treats);
+ } }

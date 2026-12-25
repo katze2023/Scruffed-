@@ -91,6 +91,10 @@ python tools/art/make_cat.py
 python tools/art/make_owner.py
 ```
 
+### Testing without Unity
+
+`tools/test/run.sh` compiles the game against a small stand-in for Unity, builds the room and plays ten minutes against the real owner AI. It checks the logic, not the look, and does not replace a run in the editor. `tools/test/preview.py` renders the result in Blender.
+
 ## Roadmap
 
 - [x] Playable cat and a room to wreck
