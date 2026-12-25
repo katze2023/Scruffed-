@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "Scruffed.unitypackage"
 # The scene and materials are created by the Build Room menu, so they stay out of the package.
-FOLDERS = ["Scripts", "Editor"]
+FOLDERS = ["Scripts", "Editor", "Models", "Textures"]
 
 
 def add_file(tar, name, data):

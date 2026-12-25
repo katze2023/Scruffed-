@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// Running, jumping, swiping and body animation for the cat.
+/// Running, jumping and swiping. CatRig turns the result into body language.
 [RequireComponent(typeof(CharacterController))]
 public class CatController : MonoBehaviour
 {
@@ -24,10 +24,7 @@ public class CatController : MonoBehaviour
 
     [Header("Parts (filled in by the Build Room menu)")]
     public Transform cameraTransform;
-    public Transform visual;
-    public Transform head;
-    public Transform[] legs;   // 0: front right (the swiping paw), 1: front left, 2: back right, 3: back left
-    public Transform[] tail;
+    public CatRig rig;
 
     CharacterController cc;
     CatVoice voice;
@@ -36,8 +33,6 @@ public class CatController : MonoBehaviour
     float verticalVelocity;
     float coyoteTimer, jumpBuffer;
     float swipeTime = -10f;
-    float stepPhase;
-    float stretch = 1f, stretchVelocity;
     bool wasGrounded = true;
 
     void Awake()
@@ -56,7 +51,9 @@ public class CatController : MonoBehaviour
         // While the cursor is free, the first click only returns to the game and does not swipe.
         if (GameInput.Swipe() && Cursor.lockState == CursorLockMode.Locked && Time.time - swipeTime > swipeCooldown)
             DoSwipe();
-        Animate(dt);
+        if (rig != null)
+            rig.Animate(dt, horizontalVelocity.magnitude, runSpeed, wasGrounded, verticalVelocity,
+                (Time.time - swipeTime) / 0.24f, voice != null ? voice.MeowAmount() : 0f);
 
         if (transform.position.y < -5f) Teleport(spawnPoint);
     }
@@ -95,8 +92,8 @@ public class CatController : MonoBehaviour
         CollisionFlags flags = cc.Move((horizontalVelocity + Vector3.up * verticalVelocity) * dt);
         if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
 
-        if (cc.isGrounded && !wasGrounded && fallSpeed > 2.5f)
-            stretch = Mathf.Lerp(0.85f, 0.55f, fallSpeed / 9f);   // splat on landing
+        if (cc.isGrounded && !wasGrounded && fallSpeed > 2.5f && rig != null)
+            rig.Land(fallSpeed);
         wasGrounded = cc.isGrounded;
     }
 
@@ -123,47 +120,6 @@ public class CatController : MonoBehaviour
         if (rb == null || rb.isKinematic || hit.moveDirection.y < -0.3f) return;
         Vector3 direction = new Vector3(hit.moveDirection.x, 0f, hit.moveDirection.z);
         rb.AddForceAtPosition(direction * bodyPushForce * Time.deltaTime, hit.point, ForceMode.Impulse);
-    }
-
-    void Animate(float dt)
-    {
-        float speed = horizontalVelocity.magnitude;
-
-        // Cats are liquid: stretch in the air, squash on landing.
-        float target = wasGrounded ? 1f : Mathf.Clamp(1f + Mathf.Abs(verticalVelocity) * 0.05f, 1f, 1.35f);
-        stretchVelocity += ((target - stretch) * 180f - stretchVelocity * 13f) * dt;
-        stretch = Mathf.Clamp(stretch + stretchVelocity * dt, 0.5f, 1.5f);
-        if (visual != null)
-        {
-            float widthScale = 1f / Mathf.Sqrt(stretch);
-            visual.localScale = new Vector3(widthScale, stretch, widthScale);
-        }
-
-        stepPhase += speed * 5.5f * dt;
-        float amplitude = Mathf.Clamp01(speed / walkSpeed) * 34f;
-        for (int i = 0; legs != null && i < legs.Length; i++)
-        {
-            float phase = (i == 0 || i == 3) ? 0f : Mathf.PI;
-            float angle = wasGrounded ? Mathf.Sin(stepPhase + phase) * amplitude : (i < 2 ? -55f : 55f);
-            if (i == 0)
-            {
-                float t = (Time.time - swipeTime) / 0.22f;
-                if (t < 1f) angle = -115f * Mathf.Sin(t * Mathf.PI);
-            }
-            legs[i].localRotation = Quaternion.Euler(angle, 0f, 0f);
-        }
-
-        for (int i = 0; tail != null && i < tail.Length; i++)
-        {
-            float sway = Mathf.Sin(Time.time * (2.2f + speed * 0.6f) - i * 0.8f) * 16f;
-            tail[i].localRotation = Quaternion.Euler(i == 0 ? 35f : 18f, sway, 0f);
-        }
-
-        if (head != null)
-        {
-            float lift = voice != null ? voice.MeowAmount() * -28f : 0f;
-            head.localRotation = Quaternion.Euler(lift + Mathf.Sin(stepPhase * 2f) * 3f * Mathf.Clamp01(speed), 0f, 0f);
-        }
     }
 
     void Teleport(Vector3 point)
