@@ -37,7 +37,7 @@ Three cat flaps link the back rooms, so the cat has shortcuts the owner cannot u
 
 ## The cat
 
-![The cat: at ease, sitting, stretching and not amused](docs/cat.jpg)
+![The cat: at ease, sitting, asleep and not amused](docs/cat.jpg)
 
 Four kilos, black and white, one freckle on the nose. The body follows real measurements (24 cm at the shoulder), with shoulder blades that slide under the skin, hocks that bend the right way and pupils that open when things get interesting. The fur grows in sixteen layers plus 15,000 guard hairs, and all of it stands up when somebody drops a pan.
 
