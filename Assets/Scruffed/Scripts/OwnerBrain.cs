@@ -352,7 +352,8 @@ public class OwnerBrain : MonoBehaviour
         m.cat = cat.transform.position + Vector3.up * 0.15f;
         m.act = busy && (!chore.Settles || settled > 0.9f) ? chore.act : OwnerRig.Act.None;
 
-        if (SeesCat || Mood == State.Holding) m.look = cat.transform.position + Vector3.up * 0.25f;
+        if (Mood == State.Holding) m.look = rig.Grip + Vector3.up * 0.14f;   // eye to eye
+        else if (SeesCat) m.look = cat.transform.position + Vector3.up * 0.25f;
         else if (Time.time < noticedUntil) m.look = noticed + Vector3.up * 0.2f;   // what was that?
         else if (Mood == State.Investigate && (goal - transform.position).magnitude < 5f) m.look = goal + Vector3.up * 0.3f;
         else if (Mood == State.Search || Mood == State.Investigate)
