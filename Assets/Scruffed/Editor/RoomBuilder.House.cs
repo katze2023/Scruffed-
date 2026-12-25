@@ -510,13 +510,14 @@ public static partial class RoomBuilder
 
     // ---------- What the house is used for ----------
 
-    static Chore AddChore(Transform parent, string name, float x, float z, float angle, Chore.Pose pose, params string[] lines)
+    static Chore AddChore(Transform parent, string name, float x, float z, float angle, Chore.Pose pose, OwnerRig.Act act, params string[] lines)
     {
         Chore c = new GameObject(name).AddComponent<Chore>();
         c.transform.SetParent(parent, false);
         c.transform.localPosition = new Vector3(x, 0f, z);
         c.transform.localRotation = Quaternion.Euler(0f, angle, 0f);
         c.pose = pose;
+        c.act = act;
         c.lines = lines;
         return c;
     }
@@ -532,25 +533,25 @@ public static partial class RoomBuilder
     static Chore[] PlaceChores()
     {
         Transform p = Group("Chores", Vector3.zero);
-        desk = Seat(AddChore(p, "Work at the desk", -0.95f, 3.3f, 0f, Chore.Pose.Sit, "Why is the cat in the budget twice?", "Per my last email...", "Yes, I can hear you. No, that was the cat."), -1.72f, 3.94f, 0f, 0.51f);
-        bed = Seat(AddChore(p, "Sleep", -5.45f, 3.95f, 180f, Chore.Pose.Lie, "Zzz...", "Five more minutes.", "Zzz... not the vase... zzz..."), -6.1f, 3.05f, 90f, 0.70f);
+        desk = Seat(AddChore(p, "Work at the desk", -0.95f, 3.3f, 0f, Chore.Pose.Sit, OwnerRig.Act.Type, "Why is the cat in the budget twice?", "Per my last email...", "Yes, I can hear you. No, that was the cat."), -1.72f, 3.94f, 0f, 0.51f);
+        bed = Seat(AddChore(p, "Sleep", -5.45f, 3.95f, 180f, Chore.Pose.Lie, OwnerRig.Act.None, "Zzz...", "Five more minutes.", "Zzz... not the vase... zzz..."), -6.1f, 3.05f, 90f, 0.70f);
         return new[]
         {
             desk,
             bed,
-            Seat(AddChore(p, "Watch the game", 5f, 1.1f, 0f, Chore.Pose.Sit, "Who hangs a television this high? My neck.", "Finally. Peace and quiet.", "Forty eight hundred a month and I can hear his TV."), 4.32f, 1.8f, 90f, 0.47f),
-            AddChore(p, "Cook", 5.43f, -4.98f, 180f, Chore.Pose.Stand, "Smells fine. Probably.", "Or I could just order in."),
-            AddChore(p, "Make a sandwich", 4.2f, -4.86f, 0f, Chore.Pose.Stand, "Nobody touch the donuts."),
-            AddChore(p, "Raid the fridge", 2.72f, -4.9f, 180f, Chore.Pose.Stand, "Just looking."),
-            AddChore(p, "Look for a shirt", -6.92f, -0.445f, -90f, Chore.Pose.Stand, "Why is everything covered in hair?"),
-            AddChore(p, "Brush teeth", -7.05f, -2.15f, -90f, Chore.Pose.Stand, "It is too quiet."),
-            AddChore(p, "Do the laundry", -0.93f, -4.45f, -90f, Chore.Pose.Crouch, "Laundry. Always laundry."),
-            AddChore(p, "Clean the litter box", -4.62f, -2.3f, 0f, Chore.Pose.Crouch, "How? You are so small.", "I gave up my closet for this."),
-            AddChore(p, "Look for a book", -2.42f, 2.85f, -90f, Chore.Pose.Stand, "I had four of these."),
-            AddChore(p, "Look out of the window", 1.3f, 4.3f, 0f, Chore.Pose.Stand, "Someone is moving a couch down there.", "The super said he would fix that radiator."),
-            AddChore(p, "Warm up by the fire", 6.5f, 2.65f, 90f, Chore.Pose.Stand, "It is electric. It is still a fireplace.", "The broker said working fireplace. The broker lied."),
-            AddChore(p, "Check the thermostat", -3.62f, -0.35f, 0f, Chore.Pose.Stand, "Who keeps touching this?"),
-            AddChore(p, "Answer the intercom", 0.35f, -4.5f, 180f, Chore.Pose.Stand, "Seventh floor. No, the other seventh floor.", "It is open. It says it is open."),
+            Seat(AddChore(p, "Watch the game", 5f, 1.1f, 0f, Chore.Pose.Sit, OwnerRig.Act.Lounge, "Who hangs a television this high? My neck.", "Finally. Peace and quiet.", "Forty eight hundred a month and I can hear his TV."), 4.32f, 1.8f, 90f, 0.47f),
+            AddChore(p, "Cook", 5.43f, -4.98f, 180f, Chore.Pose.Stand, OwnerRig.Act.Stir, "Smells fine. Probably.", "Or I could just order in."),
+            AddChore(p, "Make a sandwich", 4.2f, -4.86f, 0f, Chore.Pose.Stand, OwnerRig.Act.Chop, "Nobody touch the donuts."),
+            AddChore(p, "Raid the fridge", 2.72f, -4.9f, 180f, Chore.Pose.Stand, OwnerRig.Act.Open, "Just looking."),
+            AddChore(p, "Look for a shirt", -6.92f, -0.445f, -90f, Chore.Pose.Stand, OwnerRig.Act.Browse, "Why is everything covered in hair?"),
+            AddChore(p, "Brush teeth", -7.05f, -2.15f, -90f, Chore.Pose.Stand, OwnerRig.Act.Brush, "It is too quiet."),
+            AddChore(p, "Do the laundry", -0.93f, -4.45f, -90f, Chore.Pose.Crouch, OwnerRig.Act.Scrub, "Laundry. Always laundry."),
+            AddChore(p, "Clean the litter box", -4.62f, -2.3f, 0f, Chore.Pose.Crouch, OwnerRig.Act.Scrub, "How? You are so small.", "I gave up my closet for this."),
+            AddChore(p, "Look for a book", -2.42f, 2.85f, -90f, Chore.Pose.Stand, OwnerRig.Act.Shelf, "I had four of these."),
+            AddChore(p, "Look out of the window", 1.3f, 4.3f, 0f, Chore.Pose.Stand, OwnerRig.Act.Gaze, "Someone is moving a couch down there.", "The super said he would fix that radiator."),
+            AddChore(p, "Warm up by the fire", 6.5f, 2.65f, 90f, Chore.Pose.Stand, OwnerRig.Act.Warm, "It is electric. It is still a fireplace.", "The broker said working fireplace. The broker lied."),
+            AddChore(p, "Check the thermostat", -3.62f, -0.35f, 0f, Chore.Pose.Stand, OwnerRig.Act.Press, "Who keeps touching this?"),
+            AddChore(p, "Answer the intercom", 0.35f, -4.5f, 180f, Chore.Pose.Stand, OwnerRig.Act.Press, "Seventh floor. No, the other seventh floor.", "It is open. It says it is open."),
         };
     }
 

@@ -46,6 +46,7 @@ Thirty-six, works from home, boss of nobody. He has a real body under real cloth
 An open-world crime game, except that the city is outside, the world is one apartment and the criminal is a cat.
 
 - **Free roam and missions.** Wander, wreck things, or step into a glowing marker to start a job: *The Vase Job*, *Rude Awakening*, *Breakfast Heist*, *Conference Call*, *Something Is Up* and *Scorched Earth*.
+- **An owner with a body.** He notices with his eyes first, then his head, then the rest of him, and a sneaking cat takes him twice as long. He reaches for the cat with both hands, runs out of breath, slides through corners in his socks and sometimes ends up on the floor, face first or the other way around.
 - **Anger stars.** The owner reacts to what he knows. Smash a vase in front of him and he comes after you. Do it out of sight and he only investigates the noise, unless he finds you next to the pieces.
 - **A house that gets used.** The owner cooks, watches television, works at his desk, does the laundry and sleeps. While he is asleep he sees nothing and hears little, and getting out of a chair costs him time.
 - **Cat physics.** Paws are planted on the floor and the body moves over them: a walk, a trot and a gallop with the footfalls of a real cat. Running on varnished oak means claws that spin before the cat moves, slides through corners and the occasional wall. Rugs give grip and swallow the noise.
@@ -101,7 +102,8 @@ Everything lives in `Assets/Scruffed`.
 | `Scripts/HidingSpot.cs`, `SoftFloor.cs` | Places where a still cat cannot be seen, and rugs where a running one cannot be heard |
 | `Scripts/ClimbSurface.cs` | Curtains and walls that claws can hold on to |
 | `Scripts/MissionDirector.cs` | Missions, markers and time limits |
-| `Scripts/BoneRig.cs`, `CatRig.cs`, `OwnerRig.cs` | Character animation written in code |
+| `Scripts/BoneRig.cs`, `CatRig.cs`, `OwnerRig.cs` | Character animation written in code: planted feet, reaching hands, faces, fur and tail |
+| `Scripts/OwnerVoice.cs` | His voice, one mumbled syllable at a time, with matching lips |
 | `Scripts/CatCamera.cs` | Follow camera |
 | `Scripts/CatVoice.cs` | The meow button, hissing and claws on wood |
 | `Scripts/Toppleable.cs` | Props that fall over and shatter |
@@ -156,7 +158,7 @@ The owner's body and facial expressions start from the [MakeHuman](https://githu
 
 **Scruffed**, bir oyuncunun kediyi, diğerinin sahibini oynadığı iki kişilik bir ev komedisi. Sahibin yapılacak işleri var, kedinin ise başka planları. Oyunun adı "ensesinden yakalanmış" anlamına geliyor.
 
-**Nasıl oynanıyor:** Açık dünya suç oyunu gibi, ama dünya tek bir ev, suçlu da bir kedi. Ev, New York'ta yedinci katta bir apartman dairesi. Kedi perdelere ve sisal duvara tırmanabiliyor, odalar arasındaki küçük kedi geçitlerini kullanabiliyor. Sahip yemek yapıyor, televizyon izliyor, çalışıyor ve uyuyor; uyurken görmüyor ve az duyuyor. Serbestçe dolaş, ortalığı dağıt ya da parlayan işarete girip görev başlat. Sahip gördüğüne ve anladığına göre kızar: gözünün önünde vazo kırarsan kovalar, görmediyse yalnızca sesi araştırır. Perde arkasında ya da dolaptaki gömleklerin altında kıpırdamadan durursan saklanırsın. Parkede koşan kedi kayar ve sesi bütün evde duyulur; halılar hem tutunma sağlar hem sesi keser. Yakalanırsan Boşluk tuşuna hızla basarak kurtulmaya çalış.
+**Nasıl oynanıyor:** Açık dünya suç oyunu gibi, ama dünya tek bir ev, suçlu da bir kedi. Ev, New York'ta yedinci katta bir apartman dairesi. Kedi perdelere ve sisal duvara tırmanabiliyor, odalar arasındaki küçük kedi geçitlerini kullanabiliyor. Sahip yemek yapıyor, televizyon izliyor, çalışıyor ve uyuyor; uyurken görmüyor ve az duyuyor. Serbestçe dolaş, ortalığı dağıt ya da parlayan işarete girip görev başlat. Sahip seni önce gözüyle, sonra başıyla, sonra bütün bedeniyle fark eder; sessizce yürürsen iki kat geç. Koşarken nefesi kesilir, çoraplarıyla parkede kayar, bazen de yeri boylar. Gördüğüne ve anladığına göre kızar: gözünün önünde vazo kırarsan kovalar, görmediyse yalnızca sesi araştırır. Perde arkasında ya da dolaptaki gömleklerin altında kıpırdamadan durursan saklanırsın. Parkede koşan kedi kayar ve sesi bütün evde duyulur; halılar hem tutunma sağlar hem sesi keser. Yakalanırsan Boşluk tuşuna hızla basarak kurtulmaya çalış.
 
 **Ev:** 7C numaralı daire, savaş öncesinden kalma üç yatak odalı bir New York dairesinin ("classic seven") modern tadilat görmüş hali; odaların toplamı 155 m². Düzeni gerçek kat planlarına dayanıyor: kapı bir antreye açılıyor, salon ve yatak odaları sokağa bakıyor, banyolar aynı su tesisatını paylaşıyor, sakin odalar iç avluya bakıyor. Tadilatta mutfak salona açılmış, çalışma odası çelik ve cam bir bölmenin arkasına alınmış, bir dolap da kediye verilmiş. Plan `tools/art/plan.py` dosyasında; duvarlar, çarpışma kutuları, oyundaki harita ve yukarıdaki çizim aynı dosyadan üretiliyor.
 

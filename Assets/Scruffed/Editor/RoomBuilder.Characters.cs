@@ -128,7 +128,7 @@ public static partial class RoomBuilder
 
         Transform visual = new GameObject("Visual").transform;
         visual.SetParent(o.transform, false);
-        Transform model = Model("Owner", visual, new Vector3(0f, -0.0165f, 0f)).transform;
+        Transform model = Model("Owner", visual, Vector3.zero).transform;
         foreach (SkinnedMeshRenderer r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
         {
             r.updateWhenOffscreen = true;
@@ -138,6 +138,15 @@ public static partial class RoomBuilder
         rig.visual = visual;
         rig.carried = Model("PillBottle", o.transform, Vector3.zero);
         rig.carried.name = "Suspicious Bottle";
+        GameObject mouth = new GameObject("Voice");
+        mouth.transform.SetParent(o.transform, false);
+        mouth.transform.localPosition = new Vector3(0f, 1.62f, 0.12f);
+        AudioSource speech = mouth.AddComponent<AudioSource>();
+        speech.playOnAwake = false;
+        speech.spatialBlend = 0.9f;
+        speech.minDistance = 1.2f;
+        speech.maxDistance = 14f;
+        rig.voice = mouth.AddComponent<OwnerVoice>();
 
         OwnerBrain brain = o.AddComponent<OwnerBrain>();
         brain.cat = cat;

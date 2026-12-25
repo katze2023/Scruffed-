@@ -165,14 +165,15 @@ def tailor():
     body = obstacle("body", TPOSE, quads)
     legs = trousers(quads, c, of, body)
     made = {"Trousers": legs, "Shirt": shirt(quads, c, of, body, *legs), "Socks": socks(quads, c, of)}
+    made["Trousers"], made["Shirt"] = tuck(*legs, lambda y: (y - .850) / .035, -.012, .950), tuck(*made["Shirt"], lambda y: (.960 - y) / .070, .005)
     bpy.data.objects.remove(body)
     skin = np.unique(quads)
     out = {}
     for name, (v, t) in made.items():
         w = mt.blur(mt.borrow(v, TPOSE[skin], WEIGHTS[skin]), t, 6)
-        if name == "Shirt":   # the hem follows the hips more than the thighs
+        if name == "Shirt":   # the hem follows the hips a little more than the thighs
             for tag in SIDES:
-                share = w[:, bone("UpperLeg" + tag)] * .55
+                share = w[:, bone("UpperLeg" + tag)] * .20
                 w[:, bone("UpperLeg" + tag)] -= share
                 w[:, bone("Hips")] += share
         w = mt.limit(w)
@@ -180,6 +181,13 @@ def tailor():
         moved[:, 1] -= FLOOR
         out[name] = (moved, t, w)
     return out
+
+
+def tuck(v, t, where, amount, top=9):
+    """Makes room between two layers: moves the cloth along its normals where "where" is above 0. Hidden cloth above "top" goes."""
+    v = v + mt.normals(v, t) * (np.clip(where(v[:, 1]), 0, 1) * amount)[:, None]
+    t = t[(v[t][..., 1] < top).any(1)]
+    return mt.compact(t, v)[::-1]
 
 
 def shirt(quads, c, of, body, tv, tt):

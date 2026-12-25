@@ -5,7 +5,7 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class OwnerBrain : MonoBehaviour
 {
-    public enum State { Chores, Investigate, Chase, Search, Grab, Stumble, Holding, GettingUp }
+    public enum State { Chores, Investigate, Chase, Search, Grab, Stumble, Holding, GettingUp, Winded }
 
     public CatController cat;
     public OwnerRig rig;
@@ -22,11 +22,18 @@ public class OwnerBrain : MonoBehaviour
     public float hearing = 11f;
     public float hearingAsleep = 4.5f;
 
+    [Tooltip("Seconds until he notices a cat in plain sight, right in front of him and at the far end of a room.")]
+    public float noticeNear = 0.12f, noticeFar = 1.1f;
+
     [Header("Speed")]
     public float walkSpeed = 1.15f;
     public float chaseSpeed = 2.3f;
     public float speedPerStar = 0.32f;
     public float grabRange = 0.95f;
+    [Tooltip("How quickly socks change direction on the wooden floor, in metres per second squared.")]
+    public float sockGrip = 11f;
+    [Tooltip("Seconds of running before he has to stop and lean on his knees.")]
+    public float lungs = 13f;
 
     /// 0 to 100. Every 20 is one star.
     public float Heat { get; private set; }
@@ -46,6 +53,8 @@ public class OwnerBrain : MonoBehaviour
     static readonly string[] Falls = { "My back!", "I am fine. I live here now.", "Who put a floor there?" };
     static readonly string[] Catches = { "Gotcha.", "Who is a good... no. You are not.", "Nice try, furball." };
     static readonly string[] Wakes = { "Whuh?", "What time is it?", "No. No no no." };
+    static readonly string[] Slips = { "Socks! Why socks?", "I just waxed this floor.", "Tell no one." };
+    static readonly string[] Puffs = { "Give me... a minute.", "I used to... run track.", "How are you... not tired?" };
     static readonly string[] Gallops = { "It is three in the morning.", "Why is there a horse in my hallway?", "Every. Single. Night." };
     static readonly string[] Flinches = { "Whoa. Easy.", "Okay! Personal space!", "Who taught you that?" };
     static readonly string[] Rises = { "I JUST sat down.", "Every time. Every single time.", "Of course." };
@@ -61,8 +70,11 @@ public class OwnerBrain : MonoBehaviour
     State pending;
     float settled;   // 0 on his feet, 1 fully seated or lying down
     float stateTime, waitTime, repath, unseenTime, innocentTime, fallTime, speed, fallSpeed, nextTrip, nextGrab, nextHint, nextMutter;
-    float disturbed, noticedUntil, flinchUntil;
-    Vector3 noticed;
+    float disturbed, noticedUntil, flinchUntil, shockUntil;
+    float awareness;             // 0 to 1: how sure he is that this is the cat
+    float tired, sliding;
+    bool fellBackwards;
+    Vector3 noticed, velocity;
     int searchesLeft;
     bool arrived, accused;
 
@@ -168,6 +180,7 @@ public class OwnerBrain : MonoBehaviour
     void Accuse(float heat)
     {
         bool wasCalm = Stars < 2;
+        if (wasCalm) shockUntil = Time.time + 0.45f;   // it takes a moment to sink in
         Heat = Mathf.Min(100f, Mathf.Max(Heat, 21f) + heat);
         unseenTime = 0f;
         lastSeen = cat.transform.position;
@@ -196,6 +209,12 @@ public class OwnerBrain : MonoBehaviour
         if (Mood != State.Stumble) Go(State.Chores);
     }
 
+    /// Moves his lips. Every line in the game ends up here.
+    public void Speak(string line)
+    {
+        if (rig != null && rig.voice != null) rig.voice.Say(line);
+    }
+
     /// Missions can ask him to be somewhere.
     public void SendTo(Chore next)
     {
@@ -211,13 +230,12 @@ public class OwnerBrain : MonoBehaviour
         if (dt <= 0f || cat == null) return;
         stateTime += dt;
 
-        SeesCat = !cat.Held && !cat.Hidden && CanSee(cat.transform.position + Vector3.up * 0.2f);
+        SeesCat = Watch(dt);
         if (SeesCat) lastSeen = cat.transform.position;
         UpdateHeat(dt);
 
         float wanted = 0f;
         float reach = 0f, fall = -1f;
-        bool working = false;
         switch (Mood)
         {
             case State.Chores:
@@ -225,7 +243,6 @@ public class OwnerBrain : MonoBehaviour
                 if (!arrived) wanted = Walk(walkSpeed * (ordered != null ? 1.7f : 1f));
                 else if (chore.Settles) Settle(dt);
                 else Face(transform.position + chore.transform.rotation * Vector3.forward, dt, 5f);
-                working = arrived && (chore.pose == Chore.Pose.Stand || (chore.pose == Chore.Pose.Sit && chore.seatHeight > 0.48f));
                 if (arrived && Time.time > nextMutter && chore.lines.Length > 0)
                 {
                     nextMutter = Time.time + Random.Range(14f, 24f);
@@ -259,7 +276,8 @@ public class OwnerBrain : MonoBehaviour
 
             case State.Chase:
                 Follow(cat.Hidden ? lastSeen : (unseenTime < 1.2f ? cat.transform.position : lastSeen), dt);
-                wanted = Walk(chaseSpeed + Stars * speedPerStar);
+                wanted = Walk((chaseSpeed + Stars * speedPerStar) * Mathf.Lerp(1.04f, 0.88f, tired));
+                if (tired >= 1f) { Say(Puffs); Go(State.Winded); break; }
                 Vector3 gap = cat.transform.position - transform.position;
                 float height = gap.y;
                 gap.y = 0f;
@@ -290,6 +308,10 @@ public class OwnerBrain : MonoBehaviour
                 }
                 break;
 
+            case State.Winded:
+                if (stateTime > 2.8f) { tired = 0.35f; Go(SeesCat ? State.Chase : State.Search); }
+                break;
+
             case State.Stumble:
                 fall = stateTime / fallTime;
                 wanted = fall < 0.18f ? speed : 0f;
@@ -302,29 +324,72 @@ public class OwnerBrain : MonoBehaviour
         }
 
         disturbed = Mathf.MoveTowards(disturbed, 0f, dt * 0.03f);
-        if (Time.time < flinchUntil) wanted = 0f;
+        tired = Mathf.MoveTowards(tired, speed > 2.2f ? 1f : 0f, dt / (speed > 2.2f ? lungs : 9f));
+        if (Time.time < flinchUntil || (Time.time < shockUntil && Mood == State.Chase)) wanted = 0f;
         if (body.enabled) Move(wanted, dt);
-        if (rig == null) return;
-        bool lying = chore != null && chore.pose == Chore.Pose.Lie;
-        rig.Sit = lying ? 0f : settled;
-        rig.Lie = lying ? settled : 0f;
-        rig.SeatHeight = chore != null ? chore.seatHeight : 0f;
-        rig.Crouching = Mood == State.Chores && arrived && chore != null && chore.pose == Chore.Pose.Crouch;
-        float yaw = 0f, pitch = 6f;
-        if (SeesCat || Mood == State.Holding)
+        else { velocity = Vector3.zero; sliding = 0f; }
+        if (rig != null) Express(dt, reach, fall);
+    }
+
+    /// Tells the body what the mind is up to.
+    void Express(float dt, float reach, float fall)
+    {
+        bool lying = chore != null && chore.pose == Chore.Pose.Lie, busy = Mood == State.Chores && arrived && chore != null;
+        OwnerRig.Motion m = new OwnerRig.Motion();
+        m.velocity = velocity;
+        m.slide = sliding;
+        m.sit = lying ? 0f : settled;
+        m.lie = lying ? settled : 0f;
+        m.seatHeight = chore != null ? chore.seatHeight : 0f;
+        m.crouching = busy && chore.pose == Chore.Pose.Crouch;
+        m.peeking = Mood == State.Search && arrived;
+        m.winded = Mood == State.Winded;
+        m.holding = Mood == State.Holding;
+        m.grab = reach;
+        m.fall = fall;
+        m.backwards = fellBackwards;
+        m.recoil = Time.time < flinchUntil ? 1f : 0f;
+        m.cat = cat.transform.position + Vector3.up * 0.15f;
+        m.act = busy && (!chore.Settles || settled > 0.9f) ? chore.act : OwnerRig.Act.None;
+
+        if (SeesCat || Mood == State.Holding) m.look = cat.transform.position + Vector3.up * 0.25f;
+        else if (Time.time < noticedUntil) m.look = noticed + Vector3.up * 0.2f;   // what was that?
+        else if (Mood == State.Investigate && (goal - transform.position).magnitude < 5f) m.look = goal + Vector3.up * 0.3f;
+        else if (Mood == State.Search || Mood == State.Investigate)
+            m.look = transform.position + Quaternion.Euler(0f, Mathf.Sin(Time.time * 1.3f) * 55f, 0f) * transform.forward * 2.5f + Vector3.up * 0.7f;
+
+        m.temper = Mood == State.Chores ? 0f : Mathf.Clamp01(Heat / 90f);
+        if (Asleep) m.mood = OwnerRig.Mood.Asleep;
+        else if (Mood == State.Stumble) m.mood = OwnerRig.Mood.Hurt;
+        else if (Time.time < shockUntil || Time.time < flinchUntil) m.mood = OwnerRig.Mood.Shocked;
+        else if (Hunting && Mood != State.Grab) { m.mood = OwnerRig.Mood.Sweet; m.temper = 0f; }
+        else if (Mood == State.Chase || Mood == State.Grab || Mood == State.Holding || Mood == State.Search) m.mood = OwnerRig.Mood.Angry;
+        else if (Mood == State.Investigate || Time.time < noticedUntil) m.mood = OwnerRig.Mood.Curious;
+        rig.Animate(dt, m);
+        if (rig.Stepped && feet != null) feet.PlayOneShot(step, (0.07f + speed * 0.05f) * (SoftFloor.At(transform.position) ? 0.4f : 1f));
+    }
+
+    /// Seeing takes time. A cat that is far away, off to the side or sneaking takes longer to notice.
+    bool Watch(float dt)
+    {
+        if (cat.Held || cat.Hidden || !CanSee(cat.transform.position + Vector3.up * 0.2f))
         {
-            Vector3 to = Quaternion.Inverse(transform.rotation) * (cat.transform.position - transform.position);
-            yaw = Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -70f, 70f);
-            pitch = Mathf.Clamp(Mathf.Atan2(eyeHeight - to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg * 0.7f, -10f, 42f);
+            awareness = Mathf.MoveTowards(awareness, 0f, dt * 0.9f);
+            return false;
         }
-        else if (Time.time < noticedUntil)   // what was that?
+        Vector3 to = cat.transform.position - transform.position;
+        to.y = 0f;
+        float needed = Mathf.Lerp(noticeNear, noticeFar, (to.magnitude - 1f) / viewDistance);
+        needed *= 1f + Mathf.InverseLerp(20f, viewAngle, Vector3.Angle(transform.forward, to));
+        if (cat.Sneaking) needed *= 2.2f;
+        if (Mood == State.Chase || Mood == State.Search || Hunting) needed *= 0.35f;
+        awareness = Mathf.MoveTowards(awareness, 1f, dt / Mathf.Max(needed, 0.02f));
+        if (awareness > 0.3f && awareness < 1f)   // he is already looking, but it has not clicked yet
         {
-            Vector3 to = Quaternion.Inverse(transform.rotation) * (noticed - transform.position);
-            yaw = Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -75f, 75f);
+            noticed = cat.transform.position;
+            noticedUntil = Mathf.Max(noticedUntil, Time.time + 0.4f);
         }
-        else if (Mood == State.Search || Mood == State.Investigate) yaw = Mathf.Sin(Time.time * 1.8f) * 48f;
-        rig.Animate(dt, speed, reach, fall, Mood == State.Holding, working, yaw, pitch);
-        if (rig.Stepped && feet != null) feet.PlayOneShot(step, 0.1f + speed * 0.06f);
+        return awareness >= 1f;
     }
 
     void UpdateHeat(float dt)
@@ -463,8 +528,7 @@ public class OwnerBrain : MonoBehaviour
 
     void Hold(float dt)
     {
-        Transform hand = rig != null ? rig.Find("Index2R") : null;
-        Vector3 grip = hand != null ? hand.position : transform.position + transform.forward * 0.5f + Vector3.up * 1.35f;
+        Vector3 grip = rig != null ? rig.Grip : transform.position + transform.forward * 0.5f + Vector3.up * 1.35f;
         Wriggle = Mathf.Max(0f, Wriggle - dt * 0.28f);
         if (GameInput.Jump()) Wriggle += 0.13f;
         cat.Dangle(grip, transform.rotation, Mathf.Clamp01(Wriggle), dt);
@@ -473,7 +537,7 @@ public class OwnerBrain : MonoBehaviour
         {
             cat.Drop(transform.forward * -1.5f + transform.right * 2.6f + Vector3.up * 3.2f);
             Heat = Mathf.Min(100f, Heat + 12f);
-            Trip(1.3f, null);
+            Trip(1.6f, null, true);
             if (GameManager.Instance != null) GameManager.Instance.OnWriggledFree();
         }
         else if (stateTime > 3.4f)
@@ -485,10 +549,11 @@ public class OwnerBrain : MonoBehaviour
         }
     }
 
-    void Trip(float seconds, string[] lines)
+    void Trip(float seconds, string[] lines, bool backwards = false)
     {
         nextTrip = Time.time + 7f;
         fallTime = seconds;
+        fellBackwards = backwards;
         Go(State.Stumble);
         if (lines != null) Say(lines);
     }
@@ -556,7 +621,19 @@ public class OwnerBrain : MonoBehaviour
     {
         speed = Mathf.MoveTowards(speed, wanted, (wanted > speed ? 5f : 9f) * dt);
         fallSpeed = body.isGrounded ? -1f : fallSpeed - 12f * dt;
-        body.Move((transform.forward * speed + Vector3.up * fallSpeed) * dt);
+        // Socks follow his feet at a walk. At a run on varnished oak they have ideas of their own.
+        Vector3 to = transform.forward * speed;
+        bool slippery = velocity.magnitude > 2f && !SoftFloor.At(transform.position);
+        velocity = Vector3.MoveTowards(velocity, to, (slippery ? sockGrip : 45f) * dt);
+        float before = sliding;
+        sliding = slippery ? Mathf.Clamp01(((velocity - to).magnitude - 0.7f) / 1.6f) : 0f;
+        if (sliding > 0.75f && before <= 0.75f && speed > 2.6f && Mood == State.Chase && Time.time > nextTrip && Random.value < 0.22f)
+        {
+            Trip(2.6f, Slips, true);
+            CatCamera.Shake(0.4f);
+            if (GameManager.Instance != null) GameManager.Instance.OnOwnerFell(transform.position);
+        }
+        body.Move((velocity + Vector3.up * fallSpeed) * dt);
     }
 
     static void Say(string[] lines)

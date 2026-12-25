@@ -87,6 +87,28 @@ public static class SoundSynth
         return NormalizePeak(data, 0.7f);
     }
 
+    /// One syllable of a grown man who has had enough: a, e, i, o or u.
+    public static float[] Vowel(int which)
+    {
+        double[,] formants = { { 730, 1090, 2440 }, { 530, 1840, 2480 }, { 300, 2250, 2950 }, { 550, 850, 2410 }, { 330, 900, 2240 } };
+        double duration = 0.15, phase = 0.0;
+        int n = (int)(duration * SampleRate);
+        float[] data = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            double t = (double)i / n, pitch = Smooth(124, 108, t);
+            phase += 2 * Math.PI * pitch / SampleRate;
+            double total = 0.0;
+            for (int k = 1; k <= 28; k++)
+            {
+                double f = pitch * k, g = 0.02 + Peak(f, formants[which, 0], 90) + 0.6 * Peak(f, formants[which, 1], 110) + 0.3 * Peak(f, formants[which, 2], 160);
+                total += Math.Sin(phase * k) * g / Math.Sqrt(k);
+            }
+            data[i] = (float)(total * Smooth(0, 1, t / 0.14) * Smooth(1, 0, (t - 0.5) / 0.5));
+        }
+        return NormalizePeak(data, 0.7f);
+    }
+
     /// Air pressed through teeth.
     public static float[] Hiss()
     {

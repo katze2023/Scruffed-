@@ -139,6 +139,7 @@ public class GameManager : MonoBehaviour
     {
         Subtitle = line;
         SubtitleUntil = Time.time + 1.4f + line.Length * 0.055f;
+        if (owner != null) owner.Speak(line);
     }
 
     void SlowMotion(float scale, float seconds)
