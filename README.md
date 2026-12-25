@@ -48,6 +48,8 @@ An open-world crime game, except that the city is outside, the world is one apar
 - **Free roam and missions.** Wander, wreck things, or step into a glowing marker to start a job: *The Vase Job*, *Rude Awakening*, *Breakfast Heist*, *Conference Call*, *Something Is Up* and *Scorched Earth*.
 - **Anger stars.** The owner reacts to what he knows. Smash a vase in front of him and he comes after you. Do it out of sight and he only investigates the noise, unless he finds you next to the pieces.
 - **A house that gets used.** The owner cooks, watches television, works at his desk, does the laundry and sleeps. While he is asleep he sees nothing and hears little, and getting out of a chair costs him time.
+- **Cat physics.** Paws are planted on the floor and the body moves over them: a walk, a trot and a gallop with the footfalls of a real cat. Running on varnished oak means claws that spin before the cat moves, slides through corners and the occasional wall. Rugs give grip and swallow the noise.
+- **Being heard.** A gallop carries through the house and gives away where you are, even at night. Sneaking is silent.
 - **Climbing.** Jump at the sisal wall or a curtain to hang on. Curtains give way after a moment, and the owner notices.
 - **Hiding.** Sit still behind a curtain, under the shirts in the dressing room, next to the washing machine or in the cardboard castle to vanish. He does check hiding spots, and he can see you through glass doors. For small crimes, sitting still and looking innocent also works.
 - **Getting scruffed.** If he grabs you, mash Space to wriggle free before you lose treats and dignity.
@@ -77,11 +79,12 @@ The cat is never told what the owner is up to and has to work it out from what t
 | Input | Action |
 |---|---|
 | WASD | Move |
-| Shift | Run (uses stamina) |
+| Shift | Run (uses stamina, and wooden floors are slippery) |
+| C | Sneak: slow, low and silent |
 | Space | Jump, leap off a wall, or wriggle when caught |
 | W / S on a wall | Climb up and down |
 | Left click | Swipe |
-| Q | Meow |
+| Q | Meow, or hiss at an angry owner who comes too close |
 | R | Restart |
 | Esc | Free the cursor |
 
@@ -95,12 +98,12 @@ Everything lives in `Assets/Scruffed`.
 | `Scripts/OwnerBrain.cs` | The owner: sight, hearing, anger, chasing, searching and grabbing |
 | `Scripts/PathGrid.cs` | Path finding around the furniture |
 | `Scripts/Chore.cs` | What the owner does around the house, and where he sits or lies down |
-| `Scripts/HidingSpot.cs` | Places where a still cat cannot be seen |
+| `Scripts/HidingSpot.cs`, `SoftFloor.cs` | Places where a still cat cannot be seen, and rugs where a running one cannot be heard |
 | `Scripts/ClimbSurface.cs` | Curtains and walls that claws can hold on to |
 | `Scripts/MissionDirector.cs` | Missions, markers and time limits |
 | `Scripts/BoneRig.cs`, `CatRig.cs`, `OwnerRig.cs` | Character animation written in code |
 | `Scripts/CatCamera.cs` | Follow camera |
-| `Scripts/CatVoice.cs` | The meow button |
+| `Scripts/CatVoice.cs` | The meow button, hissing and claws on wood |
 | `Scripts/Toppleable.cs` | Props that fall over and shatter |
 | `Scripts/GameManager.cs` | Treats, combos, messages and slow motion |
 | `Scripts/Hud.cs` | Map, stars, mission text, subtitles and banners |
@@ -133,7 +136,7 @@ The owner's body and facial expressions start from the [MakeHuman](https://githu
 
 ### Testing without Unity
 
-`tools/test/run.sh` compiles the game against a small stand-in for Unity, builds the house and plays ten minutes against the real owner AI. `tools/test/check_plan.py` checks the floor plan itself, and `tools/test/check_layout.py` looks for props that overlap or float. It checks the logic, not the look, and does not replace a run in the editor. `tools/test/preview.py` renders the result in Blender.
+`tools/test/run.sh` compiles the game against a small stand-in for Unity, builds the house and plays ten minutes against the real owner AI. `tools/test/check_plan.py` checks the floor plan itself, and `tools/test/check_layout.py` looks for props that overlap or float. It checks the logic, not the look, and does not replace a run in the editor. `tools/test/preview.py` renders the result in Blender. `tools/test/Clips.cs` acts out short scenes with the real controllers, and `tools/test/flipbook.py` draws them as contact sheets to check every step of a movement.
 
 ## Roadmap
 
@@ -153,7 +156,7 @@ The owner's body and facial expressions start from the [MakeHuman](https://githu
 
 **Scruffed**, bir oyuncunun kediyi, diğerinin sahibini oynadığı iki kişilik bir ev komedisi. Sahibin yapılacak işleri var, kedinin ise başka planları. Oyunun adı "ensesinden yakalanmış" anlamına geliyor.
 
-**Nasıl oynanıyor:** Açık dünya suç oyunu gibi, ama dünya tek bir ev, suçlu da bir kedi. Ev, New York'ta yedinci katta bir apartman dairesi. Kedi perdelere ve sisal duvara tırmanabiliyor, odalar arasındaki küçük kedi geçitlerini kullanabiliyor. Sahip yemek yapıyor, televizyon izliyor, çalışıyor ve uyuyor; uyurken görmüyor ve az duyuyor. Serbestçe dolaş, ortalığı dağıt ya da parlayan işarete girip görev başlat. Sahip gördüğüne ve anladığına göre kızar: gözünün önünde vazo kırarsan kovalar, görmediyse yalnızca sesi araştırır. Perde arkasında ya da dolaptaki gömleklerin altında kıpırdamadan durursan saklanırsın. Yakalanırsan Boşluk tuşuna hızla basarak kurtulmaya çalış.
+**Nasıl oynanıyor:** Açık dünya suç oyunu gibi, ama dünya tek bir ev, suçlu da bir kedi. Ev, New York'ta yedinci katta bir apartman dairesi. Kedi perdelere ve sisal duvara tırmanabiliyor, odalar arasındaki küçük kedi geçitlerini kullanabiliyor. Sahip yemek yapıyor, televizyon izliyor, çalışıyor ve uyuyor; uyurken görmüyor ve az duyuyor. Serbestçe dolaş, ortalığı dağıt ya da parlayan işarete girip görev başlat. Sahip gördüğüne ve anladığına göre kızar: gözünün önünde vazo kırarsan kovalar, görmediyse yalnızca sesi araştırır. Perde arkasında ya da dolaptaki gömleklerin altında kıpırdamadan durursan saklanırsın. Parkede koşan kedi kayar ve sesi bütün evde duyulur; halılar hem tutunma sağlar hem sesi keser. Yakalanırsan Boşluk tuşuna hızla basarak kurtulmaya çalış.
 
 **Ev:** 7C numaralı daire, savaş öncesinden kalma üç yatak odalı bir New York dairesinin ("classic seven") modern tadilat görmüş hali; odaların toplamı 155 m². Düzeni gerçek kat planlarına dayanıyor: kapı bir antreye açılıyor, salon ve yatak odaları sokağa bakıyor, banyolar aynı su tesisatını paylaşıyor, sakin odalar iç avluya bakıyor. Tadilatta mutfak salona açılmış, çalışma odası çelik ve cam bir bölmenin arkasına alınmış, bir dolap da kediye verilmiş. Plan `tools/art/plan.py` dosyasında; duvarlar, çarpışma kutuları, oyundaki harita ve yukarıdaki çizim aynı dosyadan üretiliyor.
 
@@ -163,6 +166,6 @@ The owner's body and facial expressions start from the [MakeHuman](https://githu
 
 **Çalıştırma:** Unity 6.3 LTS ile 3D (URP) şablonunda bir proje aç, bu deponun `Assets` klasörünün içindekileri projenin `Assets` klasörüne kopyala, üst menüden **Scruffed > Build House**'u seç ve **Play**'e bas.
 
-**Tuşlar:** WASD yürü, Shift koş, Boşluk zıpla, sol tık pati at, Q miyavla, R baştan başla, Esc fareyi bırak.
+**Tuşlar:** WASD yürü, Shift koş, C sessizce yürü, Boşluk zıpla, sol tık pati at, Q miyavla (kızgın sahip yaklaşınca tısla), R baştan başla, Esc fareyi bırak.
 
 **Sırada:** Unity'de ilk deneme, ardından sahibi ikinci bir oyuncunun yönetmesi ve çevrim içi bağlantı.

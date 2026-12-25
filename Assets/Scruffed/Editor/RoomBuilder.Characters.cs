@@ -54,7 +54,7 @@ public static partial class RoomBuilder
 
         Transform visual = new GameObject("Visual").transform;
         visual.SetParent(cat.transform, false);
-        visual.localPosition = new Vector3(0f, -0.015f, 0.02f);
+        visual.localPosition = new Vector3(0f, -0.015f, 0f);
         Transform model = Model("Cat", visual, Vector3.zero).transform;
         foreach (SkinnedMeshRenderer r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
         {

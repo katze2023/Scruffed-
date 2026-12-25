@@ -1,18 +1,23 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// Running, jumping and swiping. CatRig turns the result into body language.
+/// Running, sneaking, jumping and swiping. CatRig turns the result into body language.
 [RequireComponent(typeof(CharacterController))]
 public class CatController : MonoBehaviour
 {
     [Header("Movement (tweak these for game feel)")]
-    public float walkSpeed = 2.4f;
+    public float walkSpeed = 2.3f;
     public float runSpeed = 5f;
-    public float walkAcceleration = 22f;
-    [Tooltip("Lower values make the cat skid through turns while running.")]
-    public float runAcceleration = 11f;
-    public float airAcceleration = 9f;
+    public float sneakSpeed = 0.75f;
+    public float walkAcceleration = 13f;
+    public float runAcceleration = 15f;
+    [Range(0f, 1f)]
+    [Tooltip("How well claws hold on the wooden floor at a run. On rugs they always hold.")]
+    public float parquetGrip = 0.42f;
+    public float airAcceleration = 7f;
     public float jumpHeight = 1.15f;
+    [Tooltip("Seconds between pressing jump and leaving the floor.")]
+    public float windUp = 0.07f;
     public float gravity = 18f;
     public float turnSpeed = 12f;
 
@@ -41,10 +46,13 @@ public class CatController : MonoBehaviour
     Vector3 horizontalVelocity;
     Vector3 spawnPoint;
     float verticalVelocity;
-    float coyoteTimer, jumpBuffer;
+    float coyoteTimer, jumpBuffer, leaving;   // "leaving" runs down while the cat crouches for a jump
     float swipeTime = -10f;
     bool wasGrounded = true;
     float stillTime, revealedUntil, climbTime, nextClimb;
+    float scramble, nextScramble, skid, startle, nextBonk;
+    Vector3 heard;
+    float heardUntil;
     ClimbSurface wall;
 
     public float Speed { get { return Held ? 0f : new Vector2(horizontalVelocity.x, horizontalVelocity.z).magnitude; } }
@@ -53,8 +61,12 @@ public class CatController : MonoBehaviour
     public bool Exhausted { get; private set; }
     public bool Held { get; private set; }
     public bool Climbing { get { return wall != null; } }
+    /// Slow, low and silent.
+    public bool Sneaking { get; private set; }
     /// Sitting still in a hiding spot.
     public bool Hidden { get; private set; }
+
+    static OwnerBrain Owner { get { return GameManager.Instance != null ? GameManager.Instance.owner : null; } }
 
     void Awake()
     {
@@ -69,21 +81,17 @@ public class CatController : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, 0.04f);
         if (dt <= 0f || Held) return;
 
+        if (GameInput.Sneak()) Sneaking = !Sneaking;
         if (Climbing) Climb(dt);
         else Locomote(dt);
         // While the cursor is free, the first click only returns to the game and does not swipe.
         if (!Climbing && GameInput.Swipe() && Cursor.lockState == CursorLockMode.Locked && Time.time - swipeTime > swipeCooldown)
             DoSwipe();
-        if (rig != null)
-        {
-            rig.Climb(Climbing, verticalVelocity, dt);
-            rig.Rest = stillTime > 4f && !Climbing;
-            rig.Animate(dt, horizontalVelocity.magnitude, runSpeed, wasGrounded || Climbing, Climbing ? 0f : verticalVelocity,
-                (Time.time - swipeTime) / 0.24f, voice != null ? voice.MeowAmount() : 0f);
-        }
 
         stillTime = Speed < 0.15f && wasGrounded ? stillTime + dt : 0f;
         Hidden = stillTime > 0.25f && Time.time > revealedUntil && HidingSpot.At(transform.position) != null;
+        startle = Mathf.MoveTowards(startle, 0f, dt * 0.6f);
+        if (rig != null) Express(dt);
 
         if (transform.position.y < -5f) Respawn();
     }
@@ -99,24 +107,50 @@ public class CatController : MonoBehaviour
 
         bool grounded = cc.isGrounded;
         bool running = GameInput.Run() && !Exhausted && direction.sqrMagnitude > 0.01f;
+        if (running) Sneaking = false;
         Stamina = Mathf.Clamp01(Stamina + (running ? -dt / runTime : dt / recoverTime));
         if (Stamina <= 0f) Exhausted = true;
         else if (Stamina > 0.3f) Exhausted = false;
-        float acceleration = !grounded ? airAcceleration : (running ? runAcceleration : walkAcceleration);
-        horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, direction * (running ? runSpeed : walkSpeed), acceleration * dt);
+
+        float speed = horizontalVelocity.magnitude;
+        Vector3 wanted = direction * (running ? runSpeed : Sneaking ? sneakSpeed : walkSpeed);
+        bool fast = running || speed > walkSpeed + 0.4f, slippery = grounded && !SoftFloor.At(transform.position);
+        float acceleration = !grounded ? airAcceleration : fast ? runAcceleration * (slippery ? parquetGrip : 1f) : walkAcceleration;
+
+        // From a standstill to full speed on varnished oak: the legs leave before the cat does.
+        if (running && slippery && speed < 1.3f && Time.time > nextScramble)
+        {
+            scramble = 0.42f;
+            nextScramble = Time.time + 2.5f;
+            if (voice != null) voice.PlayScrabble();
+        }
+        if (scramble > 0f) acceleration *= (scramble -= dt) > 0f && slippery ? 0.4f : 1f;
+
+        // What the floor cannot deliver turns into a slide.
+        Vector3 missing = wanted - horizontalVelocity;
+        float against = speed > 0.1f ? Mathf.Max(0f, -Vector3.Dot(missing, horizontalVelocity) / speed) : 0f;
+        float sideways = speed > 0.1f ? Vector3.ProjectOnPlane(missing, horizontalVelocity).magnitude : 0f;
+        float sliding = fast && slippery ? Mathf.Clamp01((against + sideways - 1.2f) / 2.4f) : 0f;
+        if (sliding > 0.5f && skid < 0.2f && speed > 3f && voice != null) voice.PlayScrabble();
+        skid = Mathf.MoveTowards(skid, sliding, dt * 7f);
+        horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, wanted, acceleration * dt);
 
         if (direction.sqrMagnitude > 0.01f)
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), 1f - Mathf.Exp(-turnSpeed * dt));
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), 1f - Mathf.Exp(-Mathf.Lerp(turnSpeed, turnSpeed * 0.7f, speed / runSpeed) * dt));
 
         // Forgive jumps pressed just after leaving a ledge or just before landing.
         coyoteTimer = grounded ? 0.12f : coyoteTimer - dt;
         jumpBuffer = GameInput.Jump() ? 0.12f : jumpBuffer - dt;
 
         if (grounded && verticalVelocity < 0f) verticalVelocity = -2f;
-        if (jumpBuffer > 0f && coyoteTimer > 0f)
+        if (jumpBuffer > 0f && coyoteTimer > 0f && leaving <= 0f)
+        {
+            leaving = windUp;
+            jumpBuffer = 0f;
+        }
+        if (leaving > 0f && (leaving -= dt) <= 0f)
         {
             verticalVelocity = Mathf.Sqrt(2f * gravity * jumpHeight);
-            jumpBuffer = 0f;
             coyoteTimer = 0f;
         }
         verticalVelocity -= gravity * dt;
@@ -125,8 +159,12 @@ public class CatController : MonoBehaviour
         CollisionFlags flags = cc.Move((horizontalVelocity + Vector3.up * verticalVelocity) * dt);
         if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
 
-        if (cc.isGrounded && !wasGrounded && fallSpeed > 2.5f && rig != null)
-            rig.Land(fallSpeed);
+        if (cc.isGrounded && !wasGrounded && fallSpeed > 2.5f)
+        {
+            if (rig != null) rig.Land(fallSpeed);
+            if (voice != null) voice.PlayLanding(fallSpeed);
+            Noise((slippery ? 1.2f : 0.5f) + fallSpeed * (slippery ? 0.55f : 0.25f));
+        }
         wasGrounded = cc.isGrounded;
 
         // Claws out: jumping at something climbable grabs hold of it.
@@ -134,6 +172,75 @@ public class CatController : MonoBehaviour
         wall = ClimbSurface.InReach(transform.position, direction);
         climbTime = 0f;
         if (wall != null) verticalVelocity = 0f;
+    }
+
+    // ---------- Body language ----------
+
+    void Express(float dt)
+    {
+        OwnerBrain owner = Owner;
+        Vector3 toOwner = owner != null ? owner.transform.position - transform.position : Vector3.forward * 99f;
+        float near = new Vector2(toOwner.x, toOwner.z).magnitude;
+        float alarm = owner == null || owner.Stars == 0 ? 0f : owner.SeesCat && near < 5f ? 1f : 0.35f;
+
+        // The owner is always interesting, but an angry owner is more so. A crash beats both.
+        rig.Interest = null;
+        if (Time.time < heardUntil) rig.Interest = heard;
+        else if (near < (alarm > 0f ? 7f : 3.2f) && (alarm > 0f || (Speed < 0.3f && Mathf.PerlinNoise(Time.time * 0.13f, 7f) > 0.42f)))
+            rig.Interest = owner.transform.position + Vector3.up * (alarm > 0f ? 1.1f : 1.55f);
+
+        rig.Doing = Pastime(alarm);
+        CatRig.Motion m = new CatRig.Motion();
+        m.velocity = horizontalVelocity;
+        m.vertical = verticalVelocity;
+        m.grounded = wasGrounded || Climbing;
+        m.sneaking = (Sneaking || Hidden) && !Climbing;
+        m.climbing = Climbing;
+        m.windUp = leaving > 0f ? 1f : 0f;
+        m.scramble = Mathf.Clamp01(scramble * 5f);
+        m.skid = skid;
+        m.swipe = (Time.time - swipeTime) / 0.26f;
+        m.meow = voice != null ? voice.MeowAmount() : 0f;
+        m.hiss = voice != null ? voice.HissAmount() : 0f;
+        m.alarm = alarm;
+        m.startle = Mathf.Clamp01(startle);
+        rig.Animate(dt, m);
+
+        if (rig.Steps == 0 || Sneaking || !wasGrounded) return;
+        bool soft = SoftFloor.At(transform.position);
+        if (voice != null) voice.PlayStep(Speed / runSpeed, soft);
+        if (Speed > walkSpeed + 0.5f) Noise(soft ? 1.5f : 4.2f);
+        else if (Speed > sneakSpeed + 0.4f) Noise(soft ? 0.6f : 1.6f);
+    }
+
+    /// What a cat does with a free minute.
+    CatRig.Idle Pastime(float alarm)
+    {
+        if (Hidden || alarm > 0f || Climbing || Sneaking) return CatRig.Idle.Stand;
+        if (stillTime < 4f) return CatRig.Idle.Stand;
+        if (stillTime < 10f) return CatRig.Idle.Sit;
+        if (stillTime < 17f) return CatRig.Idle.Groom;
+        if (stillTime < 21f) return CatRig.Idle.Sit;
+        if (stillTime < 24f) return CatRig.Idle.Stretch;
+        return stillTime < 42f ? CatRig.Idle.Lie : CatRig.Idle.Sleep;
+    }
+
+    /// Something gave the cat a fright. From 0 to 1.
+    public void Startle(float amount) { startle = Mathf.Max(startle, amount); }
+
+    /// Something fell over somewhere.
+    public void Notice(Vector3 where)
+    {
+        heard = where;
+        heardUntil = Time.time + 1.6f;
+        float away = (where - transform.position).magnitude;
+        if (away < 2.5f) Startle(0.55f - away * 0.15f);
+    }
+
+    /// Paws on wood carry further than cats think.
+    void Noise(float radius)
+    {
+        if (Owner != null) Owner.HearCat(transform.position, radius);
     }
 
     // ---------- Claws ----------
@@ -189,10 +296,19 @@ public class CatController : MonoBehaviour
         }
     }
 
-    // The cat shoves whatever it walks into.
+    // The cat shoves whatever it walks into. Walls shove back.
     void OnControllerColliderHit(ControllerColliderHit hit)
     {
         Rigidbody rb = hit.collider.attachedRigidbody;
+        if (rb == null && Mathf.Abs(hit.normal.y) < 0.3f && Time.time > nextBonk && Vector3.Dot(horizontalVelocity, hit.normal) < -3.4f)
+        {
+            nextBonk = Time.time + 1.2f;
+            horizontalVelocity = Vector3.ProjectOnPlane(horizontalVelocity, hit.normal) * 0.4f + hit.normal * 1.1f;
+            Startle(0.7f);
+            CatCamera.Shake(0.18f);
+            if (voice != null) voice.PlayLanding(7f);
+            Noise(5.5f);
+        }
         if (rb == null || rb.isKinematic || hit.moveDirection.y < -0.3f) return;
         Vector3 direction = new Vector3(hit.moveDirection.x, 0f, hit.moveDirection.z);
         rb.AddForceAtPosition(direction * bodyPushForce * Time.deltaTime, hit.point, ForceMode.Impulse);
@@ -210,8 +326,9 @@ public class CatController : MonoBehaviour
     public void PickUp()
     {
         Held = true;
-        Hidden = false;
+        Hidden = Sneaking = false;
         wall = null;
+        leaving = scramble = skid = 0f;
         cc.enabled = false;
     }
 
@@ -222,7 +339,7 @@ public class CatController : MonoBehaviour
         if (rig != null) rig.AnimateHeld(dt, wriggle);
         // Line up the loose skin behind the ears with the hand, whatever the body is doing.
         Transform neck = rig != null ? rig.Find("Neck") : null;
-        Vector3 scruff = neck != null ? neck.position - transform.position + transform.rotation * new Vector3(0f, 0.055f, 0f) : Vector3.up * 0.3f;
+        Vector3 scruff = neck != null ? neck.position - transform.position + transform.rotation * new Vector3(0f, 0.035f, 0f) : Vector3.up * 0.3f;
         transform.position = grip - scruff;
     }
 
@@ -235,6 +352,7 @@ public class CatController : MonoBehaviour
         horizontalVelocity = facing;
         verticalVelocity = velocity.y;
         wasGrounded = false;
+        Startle(1f);
         Stamina = Mathf.Max(Stamina, 0.6f);
         Exhausted = false;
     }
@@ -248,5 +366,6 @@ public class CatController : MonoBehaviour
         cc.enabled = true;
         horizontalVelocity = Vector3.zero;
         verticalVelocity = 0f;
+        if (rig != null) rig.Regroup();
     }
 }

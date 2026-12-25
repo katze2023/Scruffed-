@@ -406,6 +406,7 @@ public static partial class RoomBuilder
     static void BuildGame(CatController cat, OwnerBrain owner)
     {
         PlaceHidingSpots();
+        PlaceSoftFloors();
         PlaceClimbSurfaces();
 
         // The mission marker: a soft column of light

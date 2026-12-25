@@ -87,6 +87,54 @@ public static class SoundSynth
         return NormalizePeak(data, 0.7f);
     }
 
+    /// Air pressed through teeth.
+    public static float[] Hiss()
+    {
+        int n = (int)(0.95 * SampleRate);
+        float[] data = new float[n];
+        Random r = new Random(21);
+        double low = 0.0, lower = 0.0;
+        for (int i = 0; i < n; i++)
+        {
+            double s = (double)i / SampleRate, x = r.NextDouble() * 2 - 1;
+            low += (x - low) * 0.62;
+            lower += (low - lower) * 0.16;
+            double envelope = Smooth(0, 1, s / 0.05) * Smooth(1, 0, (s - 0.45) / 0.5) * (0.85 + 0.15 * Math.Sin(2 * Math.PI * 31 * s));
+            data[i] = (float)((low - lower) * envelope);
+        }
+        return NormalizePeak(data, 0.75f);
+    }
+
+    /// One claw on a wooden floor.
+    public static float[] Tick()
+    {
+        int n = (int)(0.035 * SampleRate);
+        float[] data = new float[n];
+        Random r = new Random(5);
+        for (int i = 0; i < n; i++)
+        {
+            double s = (double)i / SampleRate;
+            data[i] = (float)(Math.Sin(2 * Math.PI * 2600 * s) * Math.Exp(-s * 260) * 0.6 + Math.Sin(2 * Math.PI * 940 * s) * Math.Exp(-s * 190) + (r.NextDouble() * 2 - 1) * Math.Exp(-s * 420) * 0.8);
+        }
+        return NormalizePeak(data, 0.6f);
+    }
+
+    /// Eighteen claws that all want to be somewhere else.
+    public static float[] Scrabble()
+    {
+        int n = (int)(0.62 * SampleRate);
+        float[] data = new float[n], tick = Tick();
+        Random r = new Random(9);
+        for (double at = 0.0; at < 0.55; at += 0.012 + r.NextDouble() * 0.02)
+        {
+            int start = (int)(at * SampleRate);
+            float loud = (float)((0.35 + 0.65 * r.NextDouble()) * Smooth(1, 0.2, (at - 0.3) / 0.25));
+            double pitch = 0.8 + r.NextDouble() * 0.5;
+            for (int i = 0; start + i < n && i * pitch < tick.Length; i++) data[start + i] += tick[(int)(i * pitch)] * loud;
+        }
+        return NormalizePeak(data, 0.6f);
+    }
+
     /// Ten seconds of far-off traffic that loops without a seam.
     public static float[] Traffic()
     {

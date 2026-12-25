@@ -46,6 +46,8 @@ public class OwnerBrain : MonoBehaviour
     static readonly string[] Falls = { "My back!", "I am fine. I live here now.", "Who put a floor there?" };
     static readonly string[] Catches = { "Gotcha.", "Who is a good... no. You are not.", "Nice try, furball." };
     static readonly string[] Wakes = { "Whuh?", "What time is it?", "No. No no no." };
+    static readonly string[] Gallops = { "It is three in the morning.", "Why is there a horse in my hallway?", "Every. Single. Night." };
+    static readonly string[] Flinches = { "Whoa. Easy.", "Okay! Personal space!", "Who taught you that?" };
     static readonly string[] Rises = { "I JUST sat down.", "Every time. Every single time.", "Of course." };
 
     readonly List<Vector3> path = new List<Vector3>(), probe = new List<Vector3>();
@@ -59,6 +61,8 @@ public class OwnerBrain : MonoBehaviour
     State pending;
     float settled;   // 0 on his feet, 1 fully seated or lying down
     float stateTime, waitTime, repath, unseenTime, innocentTime, fallTime, speed, fallSpeed, nextTrip, nextGrab, nextHint, nextMutter;
+    float disturbed, noticedUntil, flinchUntil;
+    Vector3 noticed;
     int searchesLeft;
     bool arrived, accused;
 
@@ -122,6 +126,43 @@ public class OwnerBrain : MonoBehaviour
             goal = where;
             Go(State.Investigate);
         }
+    }
+
+    /// Called for every footstep that is not a silent one. "radius" is how far it carries.
+    public void HearCat(Vector3 where, float radius)
+    {
+        if (cat == null || cat.Held || SeesCat) return;
+        float away = (where - transform.position).magnitude;
+        if (away > radius * (Asleep ? 0.8f : 1f)) return;
+        if (Asleep)
+        {
+            // Nobody sleeps through the midnight gallop for long.
+            disturbed += 0.16f * (1f - away / radius);
+            if (disturbed < 1f) return;
+            disturbed = 0f;
+            Say(Gallops);
+            goal = where;
+            Go(State.Investigate);
+        }
+        else if (Mood == State.Chores || Mood == State.Investigate)
+        {
+            noticed = where;
+            noticedUntil = Time.time + 1.8f;
+        }
+        else if (Mood == State.Search || (Mood == State.Chase && unseenTime > 0.6f))
+        {
+            lastSeen = where;
+            if (Mood == State.Search && (goal - where).magnitude > 1f) SetGoal(where);
+        }
+    }
+
+    /// The cat hissed at him. It is four kilos, and it works every time.
+    public void Flinch()
+    {
+        flinchUntil = Time.time + 0.7f;
+        nextGrab = Time.time + 1.1f;
+        if (Mood == State.Grab) Go(State.Chase);
+        Say(Flinches);
     }
 
     void Accuse(float heat)
@@ -260,6 +301,8 @@ public class OwnerBrain : MonoBehaviour
                 break;
         }
 
+        disturbed = Mathf.MoveTowards(disturbed, 0f, dt * 0.03f);
+        if (Time.time < flinchUntil) wanted = 0f;
         if (body.enabled) Move(wanted, dt);
         if (rig == null) return;
         bool lying = chore != null && chore.pose == Chore.Pose.Lie;
@@ -273,6 +316,11 @@ public class OwnerBrain : MonoBehaviour
             Vector3 to = Quaternion.Inverse(transform.rotation) * (cat.transform.position - transform.position);
             yaw = Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -70f, 70f);
             pitch = Mathf.Clamp(Mathf.Atan2(eyeHeight - to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg * 0.7f, -10f, 42f);
+        }
+        else if (Time.time < noticedUntil)   // what was that?
+        {
+            Vector3 to = Quaternion.Inverse(transform.rotation) * (noticed - transform.position);
+            yaw = Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -75f, 75f);
         }
         else if (Mood == State.Search || Mood == State.Investigate) yaw = Mathf.Sin(Time.time * 1.8f) * 48f;
         rig.Animate(dt, speed, reach, fall, Mood == State.Holding, working, yaw, pitch);

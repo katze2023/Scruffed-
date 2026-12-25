@@ -554,6 +554,28 @@ public static partial class RoomBuilder
         };
     }
 
+    /// Rugs and mats are where a running cat finds its feet again.
+    static void Soft(Transform parent, string name, float x, float z, float width, float depth, float angle = 0f)
+    {
+        GameObject o = new GameObject(name);
+        o.transform.SetParent(parent, false);
+        o.transform.localPosition = new Vector3(x, 0f, z);
+        o.transform.localRotation = Quaternion.Euler(0f, angle, 0f);
+        o.AddComponent<SoftFloor>().size = new Vector2(width, depth);
+    }
+
+    static void PlaceSoftFloors()
+    {
+        Transform p = new GameObject("Soft Floors").transform;
+        Soft(p, "Living room rug", 5.35f, 2.65f, 3f, 2.145f);
+        Soft(p, "Runner", 1.05f, -2f, 3.2f, 0.8f, 90f);
+        Soft(p, "Bedroom rug", -5.75f, 2.75f, 2.7f, 1.93f, 90f);
+        Soft(p, "Study rug", -1.62f, 2.65f, 1.87f, 1.58f, 90f);
+        Soft(p, "Play mat", -3.95f, -3.2f, 3.7f, 4f);
+        Soft(p, "Hall bath mat", -0.8f, -2.52f, 0.8f, 0.5f);
+        Soft(p, "Primary bath mat", -6.66f, -3.55f, 0.8f, 0.5f, 90f);
+    }
+
     static void HidingPlace(Transform parent, string name, float x, float y, float z, float radius)
     {
         GameObject o = new GameObject(name);

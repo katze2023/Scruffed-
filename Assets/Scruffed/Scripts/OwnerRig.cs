@@ -133,4 +133,8 @@ public class OwnerRig : BoneRig
                 Turn(Fingers[f] + joint + side, Quaternion.AngleAxis(s * degrees * (joint == 1 ? 0.8f : 1f) * (1f + 0.08f * f), knuckles[hand]));
         for (int joint = 2; joint <= 3; joint++) Turn("Thumb" + joint + side, Quaternion.AngleAxis(degrees * 0.45f, thumbs[hand]));
     }
+
+    void Pose(string bone, float pitch, float yaw = 0f, float roll = 0f) { Pose(Get(bone), pitch, yaw, roll); }
+    void Turn(string bone, Quaternion turn) { Turn(Get(bone), turn); }
+    Vector3 RestPoint(string bone) { return Get(bone).restPoint; }
 }

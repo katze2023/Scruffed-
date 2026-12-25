@@ -24,6 +24,7 @@ public static class GameInput
     public static bool Run() { return Keys != null && Keys.leftShiftKey.isPressed; }
     public static bool Jump() { return Keys != null && Keys.spaceKey.wasPressedThisFrame; }
     public static bool Meow() { return Keys != null && Keys.qKey.wasPressedThisFrame; }
+    public static bool Sneak() { return Keys != null && Keys.cKey.wasPressedThisFrame; }
     public static bool Restart() { return Keys != null && Keys.rKey.wasPressedThisFrame; }
     public static bool Cancel() { return Keys != null && Keys.escapeKey.wasPressedThisFrame; }
     public static bool Swipe() { return Pointer != null && Pointer.leftButton.wasPressedThisFrame; }
@@ -36,6 +37,7 @@ public static class GameInput
     public static bool Run() { return Input.GetKey(KeyCode.LeftShift); }
     public static bool Jump() { return Input.GetKeyDown(KeyCode.Space); }
     public static bool Meow() { return Input.GetKeyDown(KeyCode.Q); }
+    public static bool Sneak() { return Input.GetKeyDown(KeyCode.C); }
     public static bool Restart() { return Input.GetKeyDown(KeyCode.R); }
     public static bool Cancel() { return Input.GetKeyDown(KeyCode.Escape); }
     public static bool Swipe() { return Input.GetMouseButtonDown(0); }

@@ -77,6 +77,7 @@ public class GameManager : MonoBehaviour
         if (combo == 3) Notify("CHAIN REACTION x3", Gold);
         if (combo == 6) Notify("YOUR HUMAN'S EYE IS TWITCHING x6", Orange);
         if (owner != null) owner.HearCrash(where, points);
+        if (cat != null) cat.Notice(where);
     }
 
     public void OnShredded(Vector3 where)
@@ -93,6 +94,7 @@ public class GameManager : MonoBehaviour
         AddTreats(50);
         Notify("OWNER DOWN  +50", Gold);
         AudioSource.PlayClipAtPoint(thudClip, where, 1f);
+        if (cat != null) cat.Startle(0.9f);
         SlowMotion(0.45f, 0.6f);
     }
 

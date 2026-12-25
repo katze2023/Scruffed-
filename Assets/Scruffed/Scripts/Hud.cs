@@ -102,9 +102,10 @@ public class Hud : MonoBehaviour
 
         if (cat.Held) DrawWriggle(w, h);
         else if (cat.Climbing) Label(new Rect(0f, h - 236f * unit, w, 44f * unit), "W/S Climb    SPACE Leap", Sized(center, 28), Color.white);
+        else if (cat.Sneaking && !cat.Hidden) Label(new Rect(0f, h - 236f * unit, w, 44f * unit), "SNEAKING", Sized(center, 26), new Color(1f, 1f, 1f, 0.75f));
         else if (cat.Hidden) Label(new Rect(0f, h - 236f * unit, w, 44f * unit), "HIDDEN", Sized(center, 30), Green);
 
-        Label(new Rect(0f, h - 46f * unit, w - 28f * unit, 34f * unit), "WASD Move    Shift Run    Space Jump    Left click Swipe    Q Meow    Sit still to hide    R Restart    Esc Cursor",
+        Label(new Rect(0f, h - 46f * unit, w - 28f * unit, 34f * unit), "WASD Move    Shift Run    C Sneak    Space Jump    Left click Swipe    Q Meow or hiss    Sit still to hide    R Restart    Esc Cursor",
             Sized(right, 20), new Color(1f, 1f, 1f, 0.6f));
         DrawBanner(game, w, h);
     }
