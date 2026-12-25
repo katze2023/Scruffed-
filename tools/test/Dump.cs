@@ -22,7 +22,7 @@ class P{ static string F(Vector3 v){return v.x.ToString("R")+" "+v.y.ToString("R
    rig.Rest=false; put(-1.12f,.77f,4.52f,240); cg(60,0); use("desk","Work at the desk",true);
    rig.Rest=true; put(-4.95f,.86f,-1.5f,150); cg(150,0); use("litter","Clean the litter box",true);
    rig.Rest=false; put(-5.58f,1.15f,-4.7f,-90); for(int i=0;i<46;i++){Time.time+=dt;rig.Climb(true,1.5f,dt);rig.Animate(dt,0,5,true,0,9,0);} use("climb","Cook",true); for(int i=0;i<30;i++)rig.Climb(false,0,dt);
-   rig.Rest=true; put(1.45f,.736f,5.04f,150); cg(150,0); use("sill","Warm up by the fire",false); rig.Rest=false; cg(30,0); put(3f,.015f,1.2f,0); }
+   rig.Rest=true; put(1.45f,.736f,5.04f,150); cg(150,0); use("sill","Warm up by the fire",false); rig.Rest=false; cg(30,0); put(3.05f,.015f,-1.55f,-14); own.Sit=own.Lie=0; own.Crouching=false; own.transform.position=new Vector3(3.35f,.015f,-2.95f); own.transform.rotation=Quaternion.Euler(0,-10,0); }
   { var gm=One<GameManager>(); var hud=One<Hud>(); var ms=One<MissionDirector>(); Call(gm,"Awake"); Call(hud,"Awake"); Call(cc,"Awake"); Screen.width=1280; Screen.height=720; Time.unscaledTime=200; foreach(var g in GameObject.all)foreach(var c in g.comps)if(c is Toppleable)gm.RegisterProp();
    foreach(var f in new[]{"star","arrow","dot"})((Texture2D)typeof(Hud).GetField(f,System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(hud)).name=f;
    typeof(OwnerBrain).GetProperty("Heat").GetSetMethod(true).Invoke(ob,new object[]{57f}); typeof(OwnerBrain).GetProperty("SeesCat").GetSetMethod(true).Invoke(ob,new object[]{true}); typeof(CatController).GetProperty("Stamina").GetSetMethod(true).Invoke(cc,new object[]{.42f});

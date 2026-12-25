@@ -17,6 +17,9 @@ static class Sim{
   foreach(var a in pts)foreach(var b in pts){n++; if(!G.Find(a,b,path)){bad++;continue;} var e=path[path.Count-1]-b;e.y=0; if(e.magnitude>1.25f){Console.WriteLine("far from goal "+b.x+","+b.z+" by "+e.magnitude);bad++;}}
   foreach(var t in owner.chores){ var q=t.transform.position; if(!G.Find(pts[0],q,path))continue; var e=path[path.Count-1]-q;e.y=0; if(e.magnitude>.3f)Console.WriteLine("chore out of reach by "+e.magnitude.ToString("0.00")+": "+t.gameObject.name); }
   Console.WriteLine("paths "+n+" bad "+bad);
+  // he looks through the glass next to the study doors, but not through the wall next to it
+  { var at=owner.transform.position; var turn=owner.transform.rotation; var see=typeof(OwnerBrain).GetMethod("CanSee",BindingFlags.NonPublic|BindingFlags.Instance); Func<float,float,object> look=(z,to)=>{ owner.transform.position=new Vector3(1.2f,.015f,z); owner.transform.rotation=Quaternion.Euler(0,-90,0); return see.Invoke(owner,new object[]{new Vector3(-1.5f,.2f,to)}); };
+   Console.WriteLine("sees through glass "+look(2.4f,2.2f)+", through a wall "+look(1.6f,1.4f)); owner.transform.position=at; owner.transform.rotation=turn; }
   // play: the cat is steered by a simple script
   var hv=typeof(CatController).GetField("horizontalVelocity",BindingFlags.NonPublic|BindingFlags.Instance); float dt=1/50f; var rnd=new System.Random(4); var seen=new Dictionary<string,float>(); var log=new List<string>(); OwnerBrain.State last=OwnerBrain.State.Chores; int stuck=0; Vector3 prev=owner.transform.position; string sub=null; string ban=null; float inFurniture=0; var bumps=new Dictionary<string,float>();
   Vector3 goal=new Vector3(3,0,1); var route=new List<Vector3>(); int asleepT=0,seatT=0; Action<Vector3> plan=g=>{ G.Find(cat.transform.position,g,route); }; float next=0; var cp=new List<Vector3>(); var names=GameObject.all.Where(g=>g.GetComponent<Toppleable>()!=null).ToList(); int k=0; UnityEngine.InputSystem.Keyboard.current=null;
