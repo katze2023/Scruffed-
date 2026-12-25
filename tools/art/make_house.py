@@ -21,6 +21,8 @@ import bmesh
 import numpy as np
 from mathutils import Vector, noise
 
+import make_american
+
 from make_models import OUT, TILE, Model, curve, leaf, rnd, rot, vessel
 
 DATA = OUT.parent / "Data"
@@ -377,22 +379,6 @@ def tv_unit():
     m.export()
 
 
-def armchair():
-    """Faces +z, like the sofa."""
-    m = Piece("Armchair")
-    m.box((0, .2, 0), (.8, .14, .76), "ArmchairFabric", .03, 4)
-    m.cushion((0, .345, .04), (.58, .17, .64), "ArmchairFabric", .02, .045)
-    m.cushion((0, .66, -.28), (.78, .72, .17), "ArmchairFabric", .03, .07, matrix=rot(x=-6, at=(0, .03, .02)))
-    for s in (-1, 1):
-        m.cushion((s * .36, .42, .0), (.14, .36, .74), "ArmchairFabric", .008, .05)
-    m.legs((-.32, .32), (-.3, .3), .14, "Walnut", (.011, .02))
-    m.solid((0, .28, 0), (.8, .3, .76))
-    m.solid((0, .7, -.3), (.78, .62, .2))
-    for s in (-1, 1):
-        m.solid((s * .36, .5, 0), (.14, .2, .74))
-    m.export()
-
-
 def island():
     """Breakfast bar. Cupboards face +z, towards the kitchen; the stools go on the -z side."""
     m = Piece("Island")
@@ -421,43 +407,6 @@ def stool():
     m.tube(ring, .008, "BlackMetal", 10)
     m.solid((0, .66, 0), (.34, .05, .34))
     m.solid((0, .32, 0), (.2, .62, .2))
-    m.export()
-
-
-def fridge():
-    m = Piece("Fridge")
-    m.block((0, .96, 0), (.66, 1.9, .64), "Steel", .012, 4)
-    m.box((0, .68, -.336), (.65, 1.26, .045), "Steel", .012, 4)
-    m.box((0, 1.6, -.336), (.65, .56, .045), "Steel", .012, 4)
-    for y0, y1 in ((.85, 1.27), (1.38, 1.62)):
-        m.tube([(-.27, y0, -.358), (-.27, y0, -.4), (-.27, y1, -.4), (-.27, y1, -.358)], .009, "BlackMetal", 14)
-    m.picture((.06, 1.1, -.3595), .17, .23, "PrintBoss")
-    m.box((.06, 1.205, -.361), (.022, .022, .006), "RedPlastic", .002)
-    m.box((-.05, 1.62, -.361), (.1, .13, .001), "Paper", 0)
-    m.box((-.05, 1.675, -.362), (.018, .018, .006), "BookNavy", .002)
-    m.export()
-
-
-def oven_tower():
-    m = Piece("OvenTower")
-    m.block((0, 1.07, 0), (.6, 2.14, .6), "Cabinet", .003)
-    for y, h in ((.43, .62), (1.88, .48)):
-        m.box((0, y, -.307), (.59, h, .016), "Cabinet", .003)
-        m.box((0, y, -.317), (.46, h - .13, .004), "Cabinet", .002)
-        m.tube([(.24, y - .06, -.316), (.24, y - .06, -.344), (.24, y + .06, -.344), (.24, y + .06, -.316)], .0055, "Brass", 12)
-    for y in (1.04, 1.45):
-        h = .52 if y < 1.2 else .3
-        m.box((0, y, -.307), (.58, h, .02), "BlackGlass", .005)
-        m.tube([(-.22, y + h / 2 - .06, -.317), (-.22, y + h / 2 - .06, -.35), (.22, y + h / 2 - .06, -.35), (.22, y + h / 2 - .06, -.317)], .007, "Steel", 14)
-        m.box((.2, y + h / 2 - .022, -.3185), (.07, .014, .002), "ClockGlow", 0)
-    m.export()
-
-
-def hood():
-    m = Piece("Hood")
-    m.box((0, .03, 0), (.56, .05, .44), "Steel", .006)
-    m.block((0, .55, .08), (.26, 1.0, .26), "Steel", .006)
-    m.box((0, .003, 0), (.4, .004, .3), "BlackMetal", 0)
     m.export()
 
 
@@ -500,41 +449,6 @@ def hall_furniture():
 
 # ---------- Bedroom ----------
 
-def bed():
-    """The headboard is on the +z side. There is room for a cat underneath."""
-    m = Piece("Bed")
-    m.block((0, .6, 1.02), (1.72, 1.1, .07), "Linen", .03, 4)
-    for i in range(6):
-        m.cushion((-.7 + .28 * i, .86, .98), (.275, .5, .07), "Linen", .018, .025, .002, cuts=8)
-    m.box((0, .455, 0), (1.66, .07, 2.0), "Oak", .006)
-    m.cushion((0, .575, 0), (1.6, .19, 1.96), "Paper", .012, .05, .003)
-    for x in (-.78, .78):
-        for z in (-.95, .95):
-            m.box((x, .21, z), (.07, .42, .07), "Oak", .006, grain=1)
-            m.solid((x, .21, z), (.07, .42, .07))
-    # Duvet, falling over the sides
-    nx, nz, top = 60, 56, []
-    for j in range(nz + 1):
-        row = []
-        for i in range(nx + 1):
-            s, t = i / nx * 2 - 1, j / nz
-            x, z = s * 1.02, -1.09 + 1.62 * t
-            over = max(0, abs(x) - .80)
-            foot = max(0, -.98 - z)
-            n = noise.noise(Vector((x * 2.6, z * 2.6, 4))) * .035 + noise.noise(Vector((x * 7, z * 7, 9))) * .012
-            y = .705 + n - over * 1.45 - foot * 1.6 + .02 * math.sin(z * 9 + 3 * n) * (over > 0)
-            row.append(m.bm.verts.new((math.copysign(min(abs(x), .82 + .03 * over + .3 * abs(n)), x), y, max(z, -1.02 - .1 * abs(n)))))
-        top.append(row)
-    faces = [m.bm.faces.new((a[i], a[i + 1], b_[i + 1], b_[i])) for a, b_ in zip(top, top[1:]) for i in range(nx)]
-    m.finish(m.two_sided(faces), "Duvet")
-    for x, a in ((-.4, 4), (.4, -5)):
-        m.cushion((0, 0, 0), (.66, .16, .42), "Paper", .05, .05, .008, matrix=rot(-14, a, 0, (x, .77, .72)))
-    m.cushion((0, 0, 0), (.44, .13, .32), "Cushion", .045, .04, .006, matrix=rot(-24, 8, 0, (.05, .8, .46)))
-    m.solid((0, .56, 0), (1.66, .28, 2.0))
-    m.solid((0, .77, .74), (1.5, .14, .42))
-    m.export()
-
-
 def bedroom_furniture():
     m = Piece("Nightstand")
     m.block((0, .32, 0), (.46, .36, .38), "Walnut", .005)
@@ -542,17 +456,6 @@ def bedroom_furniture():
         m.box((0, y, -.193), (.43, .165, .014), "Walnut", .004)
         m.lathe([(0, 0), (.01, 0), (.013, .014), (0, .02)], "Brass", steps=18, matrix=rot(-90, at=(0, y, -.2)))
     m.legs((-.18, .18), (-.14, .14), .14, "Walnut", (.01, .016))
-    m.export()
-
-    m = Piece("Wardrobe")
-    m.block((0, 1.12, 0), (1.8, 2.16, .6), "WhitePaint", .004)
-    for i in range(4):
-        x = -.675 + .45 * i
-        m.box((x, 1.12, -.307), (.443, 2.06, .016), "WhitePaint", .003)
-        for y, h in ((.62, .92), (1.62, .92)):
-            m.box((x, y, -.314), (.33, h, .012), "WhitePaint", .006, 3)
-        hx = x + (.18 if i % 2 == 0 else -.18)
-        m.tube([(hx, 1.0, -.315), (hx, 1.0, -.342), (hx, 1.22, -.342), (hx, 1.22, -.315)], .006, "Brass", 12)
     m.export()
 
     m = Piece("Dresser")
@@ -802,15 +705,6 @@ def bathroom_furniture():
     m.solid((0, .93, .16), (.04, .2, .04))
     m.export()
 
-    m = Piece("WashingMachine")
-    m.block((0, .43, 0), (.6, .85, .56), "WhitePlastic", .012, 4)
-    m.box((0, .78, -.284), (.58, .11, .014), "WhitePlastic", .005)
-    m.lathe([(.15, 0), (.19, 0), (.2, .02), (.17, .034), (.15, .02)], "Steel", steps=48, matrix=rot(-90, at=(0, .42, -.28)))
-    m.lathe([(0, .0), (.155, .0), (.12, .022), (0, .032)], "BlackGlass", steps=48, matrix=rot(-90, at=(0, .42, -.28)))
-    m.lathe([(0, 0), (.026, 0), (.024, .02), (0, .02)], "Steel", steps=28, matrix=rot(-90, at=(.12, .78, -.291)))
-    m.box((-.05, .78, -.2915), (.1, .035, .002), "ClockGlow", 0)
-    m.export()
-
     m = Piece("BathMat")
     m.cushion((0, .012, 0), (.8, .024, .5), "Towel", .002, .01, .002)
     m.export()
@@ -985,9 +879,10 @@ def props():
 if __name__ == "__main__":
     DATA.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for job in (house, door_leaf, fire_escape, city, tv_unit, armchair, island, stool, fridge, oven_tower, hood, hall_furniture, bed, bedroom_furniture, cat_tree,
+    for job in (house, door_leaf, fire_escape, city, tv_unit, island, stool, hall_furniture, bedroom_furniture, cat_tree,
                 climbing_wall, cat_room_furniture, study_furniture, bathroom_furniture, props):
         job()
+    make_american.build(Piece)
     num = lambda v: " ".join(f"{x:.4g}" for x in v)
     (DATA / "Walls.txt").write_text("\n".join(f"{num(c)}|{num(s)}" for c, s in walls) + "\n")
     (DATA / "Colliders.txt").write_text("\n".join(f"{n}|{num(c)}|{num(s)}" for n, c, s in solids) + "\n")

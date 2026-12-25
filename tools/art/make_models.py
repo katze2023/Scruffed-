@@ -240,22 +240,6 @@ def rug():
 
 # ---------- Furniture ----------
 
-def sofa():
-    """Faces +z. The seat, back and arms match the box colliders in RoomBuilder."""
-    m = Model("Sofa")
-    m.box((0, 0.2, 0), (2.1, 0.17, 0.85), "Sofa", 0.03, 4)
-    for s in (-1, 1):
-        m.cushion((s * 0.44, 0.35, 0.05), (0.875, 0.16, 0.73), "Sofa", 0.018, 0.045)
-        m.cushion((s * 0.44, 0.62, -0.25), (0.86, 0.44, 0.19), "Sofa", 0.045, 0.07, 0.006, matrix=rot(x=0))
-        m.cushion((s * 0.97, 0.38, 0.0), (0.17, 0.42, 0.85), "Sofa", 0.008, 0.05, 0.003)
-        for z in (-0.34, 0.34):
-            m.lathe([(0, 0), (0.013, 0), (0.024, 0.12), (0, 0.12)], "Walnut", (s * 0.93, 0, z), 20)
-    m.cushion((0, 0.5, -0.36), (2.06, 0.62, 0.13), "Sofa", 0.01, 0.05, 0.003)
-    m.cushion((0, 0, 0), (0.42, 0.42, 0.14), "Cushion", 0.045, 0.03, 0.006, matrix=rot(-18, -14, 6, (-0.66, 0.63, -0.05)))
-    m.cushion((0, 0, 0), (0.40, 0.40, 0.13), "CushionDark", 0.045, 0.03, 0.006, matrix=rot(-20, 16, -8, (0.68, 0.62, -0.05)))
-    m.export()
-
-
 def dining_table():
     m = Model("DiningTable")
     for i in range(5):
@@ -286,63 +270,6 @@ def chair():
         near = [v for v in m.bm.verts if abs(v.co.y - y) <= h / 2 + 1e-4 and abs(v.co.z - z) < 0.0075 and abs(v.co.x) < 0.181]
         for v in near:
             v.co.z += 0.022 * (1 - (v.co.x / 0.18) ** 2)
-    m.export()
-
-
-def coffee_table():
-    m = Model("CoffeeTable")
-    m.box((0, 0.45, 0), (0.6, 0.04, 1.1), "Oak", 0.014, 4, grain=2)
-    m.box((0, 0.17, 0), (0.46, 0.018, 0.92), "Oak", 0.005, 2, grain=2)
-    for x in (-0.24, 0.24):
-        for z in (-0.47, 0.47):
-            m.tube([(x * 1.08, 0, z * 1.03), (x, 0.43, z)], [0.012, 0.02], "Oak", 20)
-    # Magazines on the lower shelf
-    for i, (c, a) in enumerate((("BookNavy", 6), ("Paper", -9), ("BookRed", 14))):
-        m.box((0, 0, 0), (0.21, 0.006, 0.28), c, 0.001, 1, matrix=rot(y=a, at=(0.02 * i, 0.183 + 0.0062 * i, 0.1)))
-    m.export()
-
-
-def kitchen():
-    """Origin on the floor at the middle of the cabinet. The front faces -z."""
-    m = Model("Kitchen")
-    m.box((0, 0.485, 0.01), (3.58, 0.75, 0.56), "Cabinet", 0.002)
-    m.box((0, 0.055, 0.03), (3.5, 0.11, 0.5), "BlackPlastic", 0.002)
-    m.box((0, 0.88, -0.02), (3.7, 0.04, 0.64), "Quartz", 0.005, 3)
-    w = 3.56 / 6
-    for i in range(6):
-        x = -1.78 + w * (i + 0.5)
-        drawers = i in (1, 4)
-        for y, h in (((0.745, 0.21), (0.505, 0.25), (0.245, 0.25)) if drawers else ((0.485, 0.73),)):
-            # Shaker fronts: a flat panel inside a raised frame
-            m.box((x, y, -0.279), (w - 0.006, h, 0.012), "Cabinet", 0.002)
-            r = 0.055
-            for sx in (-1, 1):
-                m.box((x + sx * (w / 2 - 0.003 - r / 2), y, -0.291), (r, h, 0.014), "Cabinet", 0.0025)
-            for sy in (-1, 1):
-                m.box((x, y + sy * (h / 2 - r / 2), -0.291), (w - 0.006 - 2 * r, r, 0.014), "Cabinet", 0.0025)
-            if drawers:
-                hx, hy = x, y + h / 2 - 0.028
-                m.tube([(hx - 0.065, hy, -0.297), (hx - 0.065, hy, -0.325), (hx + 0.065, hy, -0.325), (hx + 0.065, hy, -0.297)], 0.0055, "Brass", 12)
-            else:
-                hx = x + (w / 2 - 0.03) * (1 if i % 2 == 0 else -1)
-                m.tube([(hx, 0.65, -0.297), (hx, 0.65, -0.325), (hx, 0.78, -0.325), (hx, 0.78, -0.297)], 0.0055, "Brass", 12)
-    # Induction hob and tap
-    m.box((-1.05, 0.9035, 0.0), (0.56, 0.007, 0.48), "BlackGlass", 0.003)
-    m.lathe([(0, 0), (0.026, 0), (0.026, 0.012), (0.014, 0.02), (0.014, 0.05), (0, 0.05)], "Steel", (0.62, 0.9, 0.2), 28)
-    arc = [(0.62, 0.94, 0.2), (0.62, 1.12, 0.2)] + [(0.62, 1.12 + 0.075 * math.sin(a), 0.125 + 0.075 * math.cos(a)) for a in np.linspace(0.2, math.pi, 12)] + [(0.62, 1.07, 0.05)]
-    m.tube(arc, 0.0105, "Steel", 16)
-    m.tube([(0.634, 0.965, 0.2), (0.69, 0.985, 0.2)], [0.007, 0.005], "Steel", 12)
-    # Undermounted sink, shown as a dark inset with a steel rim
-    m.box((0.62, 0.9012, -0.06), (0.52, 0.0035, 0.36), "Steel", 0.0015)
-    m.box((0.62, 0.9022, -0.06), (0.49, 0.0035, 0.33), "SinkShadow", 0.0015)
-    m.export()
-
-
-def wall_shelf():
-    m = Model("WallShelf")
-    m.box((0, 0, 0), (2.4, 0.04, 0.3), "Walnut", 0.005, 3)
-    for x in (-0.95, 0, 0.95):
-        m.tube([(x, -0.03, -0.1), (x, -0.03, 0.14), (x, -0.16, 0.145)], 0.0075, "BlackMetal", 12)
     m.export()
 
 
@@ -561,5 +488,5 @@ def leaf(m, length, width, base, lean):
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for job in (curtain, rail, rug, sofa, dining_table, chair, coffee_table, kitchen, wall_shelf, bookshelf, wall_art, lamp, props):
+    for job in (curtain, rail, rug, dining_table, chair, bookshelf, wall_art, lamp, props):
         job()
