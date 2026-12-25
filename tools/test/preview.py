@@ -1,6 +1,7 @@
 """Renders the dumped scene in Blender, roughly the way URP would light it.
 
-Run run.sh first. Each shot is (name, pose, eye, look at, field of view, width, height, samples, exposure):
+Run run.sh first. With STUDIO=1 only the two characters appear, in front of a plain backdrop. The pose 'rest' puts the cat
+at the origin and the owner at x = -1, and FACE='Open=1;Smile=.5' gives them an expression. Each shot is (name, pose, eye, look at, field of view, width, height, samples, exposure):
 python tools/test/preview.py "[('room', 'idle', (0, 1, -3.4), (0, .4, -1.2), 58, 960, 540, 10, -.4)]"
 """
 import os,sys,math,numpy as np,bpy
@@ -26,7 +27,7 @@ def build(m):
     n=m.name.split('.')[0]; used.add(n)
     if n not in defs: print('NO MATERIAL',n); return
     col,al,tex,p=defs[n]; m.use_nodes=True; m.use_transparent_shadow=True; T=m.node_tree; T.nodes.clear(); N=T.nodes.new; K=T.links.new
-    out=N('ShaderNodeOutputMaterial'); b=N('ShaderNodeBsdfPrincipled'); b.inputs['Metallic'].default_value=float(p.get('_Metallic',0)); b.inputs['Specular IOR Level'].default_value=.5
+    out=N('ShaderNodeOutputMaterial'); b=N('ShaderNodeBsdfPrincipled'); b.inputs['Metallic'].default_value=float(p.get('_Metallic',0)); b.inputs['Specular IOR Level'].default_value=.5*float(p.get('_SpecularHighlights',1))
     sm=float(p.get('_Smoothness',.5)); b.inputs['Roughness'].default_value=1-sm; csock=None
     rgb=N('ShaderNodeRGB'); rgb.outputs[0].default_value=(*col,1); csock=rgb.outputs[0]
     if tex:
@@ -54,24 +55,31 @@ def build(m):
         gt=N('ShaderNodeMath'); gt.operation='GREATER_THAN'; K(t.outputs[1],gt.inputs[0]); gt.inputs[1].default_value=float(p['_Cutoff']); tr=N('ShaderNodeBsdfTransparent'); mx=N('ShaderNodeMixShader'); K(gt.outputs[0],mx.inputs[0]); K(tr.outputs[0],mx.inputs[1]); K(last,mx.inputs[2]); last=mx.outputs[0]
     if n=='Ceiling' and os.environ.get('NO_CEILING'): last=N('ShaderNodeBsdfTransparent').outputs[0]   # for floor plans
     K(last,out.inputs[0])
+STUDIO=os.environ.get('STUDIO'); face=lambda t:{k.split('=')[0]:float(k.split('=')[1]) for k in t.split(';') if k}
+faces={l.split('|')[0]:face(l.rstrip('\n').split('|')[1]) for l in open(OUT/'faces.txt')} if (OUT/'faces.txt').exists() else {}; faces['rest']=face(os.environ.get('FACE',''))
+REST={'Cat':(0,0,0),'Owner':(-1,0,0)}
 cache={}; poses={l.split('|')[0]:l.rstrip('\n').split('|')[1:] for l in open(OUT/'poses.txt')}; SK={'Cat':[l.split('|') for l in open(OUT/'skeleton.txt')],'Owner':[l.split('|') for l in open(OUT/'skeleton_owner.txt')]}; bottle=[]
 cat=[]; catM=None
 for l in L:
     if l[0]!='model': continue
     f=l[1]; M=C@mat4(l[2])@C.inverted()
+    if STUDIO and not f.endswith(('Cat.fbx','Owner.fbx','PillBottle.fbx')): continue
     if f not in cache:
         before=set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=str(R/f)); new=[o for o in bpy.data.objects if o not in before]
         bpy.context.view_layer.update(); me=[]
         for o in new:
-            if o.type=='MESH': o.data.transform(o.matrix_world); me.append(o)
+            if o.type=='MESH': o.data.transform(o.matrix_world,shape_keys=True); me.append(o)
         if f.endswith(('Cat.fbx','Owner.fbx')):
             who=Path(f).stem; sk=SK[who]
             for o in me:
-                o.modifiers.clear(); V=np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',V); V=V.reshape(-1,3); U=np.stack([-V[:,0],V[:,2],-V[:,1]],1)
+                o.modifiers.clear(); V=np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',V); V=V.reshape(-1,3); unity=lambda V:np.stack([-V[:,0],V[:,2],-V[:,1]],1); U=unity(V); keys={}
+                if o.data.shape_keys:
+                    for k in list(o.data.shape_keys.key_blocks)[1:]: X=np.empty(V.size); k.data.foreach_get('co',X); keys[k.name]=unity(X.reshape(-1,3)-V)
+                    o.shape_key_clear()
                 W=np.zeros((len(V),len(sk))); gi={g.index:[s[0] for s in sk].index(g.name) for g in o.vertex_groups}
                 for v in o.data.vertices:
                     for g in v.groups: W[v.index,gi[g.group]]=g.weight
-                o.parent=None; o.matrix_world=Matrix(); o.visible_shadow=not o.name.startswith(('CatFur','CatWh')); cat.append((o,U,W/np.maximum(W.sum(1,keepdims=True),1e-9),who)); print(o.name,len(V),'bounds',U.min(0).round(3),U.max(0).round(3))
+                o.parent=None; o.matrix_world=Matrix(); o.visible_shadow=not o.name.startswith(('CatFur','CatWh')); cat.append((o,U,W/np.maximum(W.sum(1,keepdims=True),1e-9),who,keys)); print(o.name,len(V),'bounds',U.min(0).round(3),U.max(0).round(3))
             for o in new:
                 if o.type!='MESH': bpy.data.objects.remove(o)
             cache[f]=[]; continue
@@ -81,8 +89,12 @@ for l in L:
         o=bpy.data.objects.new('x',d); o.matrix_world=M; (bottle.append(o) if 'PillBottle' in f else None); o.visible_shadow=not any(n in f for n in ('Panes','City','Court')); S.collection.objects.link(o)
 for m in bpy.data.materials: build(m)
 print('unused materials:',sorted(set(defs)-used-{'Sky'}))
+if STUDIO:
+    me=bpy.data.meshes.new('b'); bw=[(x,y,0) for x,y in ((-6,-3),(6,-3),(6,5),(-6,5))]+[(-6,5,6),(6,5,6)]; me.from_pydata(bw,[],[(0,1,2,3),(3,2,5,4)]); mt=bpy.data.materials.new('Backdrop'); mt.use_nodes=True; mt.node_tree.nodes['Principled BSDF'].inputs[0].default_value=(.42,.43,.45,1); mt.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.8; me.materials.append(mt); o=bpy.data.objects.new('b',me); S.collection.objects.link(o)
+    for at,size,watt,col in (((-2.2,-2.6,2.9),1.6,150,(1,.94,.86)),((2.6,-1.6,1.8),1.8,60,(.82,.9,1)),((.6,2.6,2.8),1.2,130,(1,.97,.93))):   # key, fill and rim light
+        d=bpy.data.lights.new('l','AREA'); d.size=size; d.energy=watt; d.color=col; o=bpy.data.objects.new('l',d); o.location=at; o.rotation_euler=(Vector(at)-Vector((0,0,.8))).to_track_quat('Z','Y').to_euler(); S.collection.objects.link(o)
 for l in L:
-    if l[0]!='light':continue
+    if l[0]!='light' or STUDIO:continue
     M=mat4(l[2]); d=bpy.data.lights.new('l','SUN' if l[1]=='Directional' else 'POINT'); d.color=lin([float(x) for x in l[3].split()]); I=float(l[4]); o=bpy.data.objects.new('l',d); S.collection.objects.link(o)
     if l[1]=='Directional': d.energy=I*math.pi; d.angle=.01; dr=(C@M).to_3x3()@Vector((0,0,1)); o.rotation_euler=(-dr).to_track_quat('Z','Y').to_euler()
     else: d.energy=I*4*math.pi*math.pi; d.shadow_soft_size=.02; d.specular_factor=.0; o.location=(C@M).translation; d.use_shadow=l[5]!='None'
@@ -94,15 +106,18 @@ cd=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cd); S.collection.obje
 CUT=2.2
 def U2B(p): return Vector((-p[0],-p[2],p[1]))
 for name,pose,eye,at,fov,W_,H_,spp,ex in shots:
-    P=[[float(x) for x in s.split()] for s in poses[pose]]
+    P=[[float(x) for x in s.split()] for s in poses['idle' if pose=='rest' else pose]]
     off={'Cat':0,'Owner':len(SK['Cat'])}
-    for o,U,W,who in cat:
+    for o,U,W,who,keys in cat:
+        for n,k in faces.get(pose,{}).items():
+            if n in keys: U=U+keys[n]*k
         A=np.zeros_like(U); sk=SK[who]
+        if pose=='rest': A=U+np.array(REST[who],float); sk=[]
         for i,s in enumerate(sk):
             if W[:,i].max()<=0: continue
             h=np.array([float(x) for x in s[2].split()]); a=np.array(P[off[who]+i]); Rm=np.stack([a[3:6],a[6:9],a[9:12]],1); A+=W[:,i:i+1]*((U-h)@Rm.T+a[:3])
         o.data.vertices.foreach_set('co',np.stack([-A[:,0],-A[:,2],A[:,1]],1).reshape(-1)); o.data.update()
-    bt=bottle[-1]; bt.matrix_world=C@mat4(poses[pose][-1])@C.inverted(); bt.hide_render='bottle' not in name
+    bt=bottle[-1]; bt.matrix_world=C@mat4(poses['idle' if pose=='rest' else pose][-1])@C.inverted(); bt.hide_render='bottle' not in name
     e,t=U2B(eye),U2B(at); co.location=e; co.rotation_euler=(e-t).to_track_quat('Z','Y').to_euler(); cd.sensor_fit='VERTICAL'; plan=name.startswith('plan'); cd.type='ORTHO' if plan else 'PERSP'
     if plan: cd.ortho_scale=fov; cd.clip_start=eye[1]-CUT   # a floor plan: cut through the walls and look straight down
     else: cd.angle=math.radians(fov); cd.clip_start=.02
