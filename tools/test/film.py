@@ -12,14 +12,14 @@ from pathlib import Path
 import numpy as np
 
 OUT = Path(__file__).resolve().parent / "out"
-SIZE = (768, 432)
+SIZE = (640, 360)
 # scene, first and last frame, who, camera position and target relative to the subject, field of view
-CUT = (("gaits", 0, 108, "Cat", (1.30, .24, .28), (0, .19, .05), 29), ("sneak", 8, 40, "Cat", (.95, .30, 1.05), (0, .15, .05), 25),
-       ("jump", 4, 32, "Cat", (1.75, .45, .55), (0, .42, .10), 38), ("sit", 14, 176, "Cat", (.75, .34, 1.05), (0, .17, .02), 24),
-       ("hiss", 0, 32, "Cat", (1.15, .28, .55), (0, .20, .05), 24), ("man_walk", 4, 40, "Owner", (1.70, 1.25, 2.50), (0, .92, 0), 46),
-       ("man_run", 2, 38, "Owner", (3.0, 1.0, .9), (0, .92, 0), 44), ("man_slip", 0, 50, "Owner", (2.7, .85, 1.0), (0, .72, .05), 46),
-       ("man_hold", 0, 28, None, (.55, 1.45, 2.0), (0, 1.18, .1), 40))
-FAST = {"sit": 3}   # nobody has time to watch a cat wash itself
+CUT = (("gaits", 8, 104, "Cat", (1.30, .24, .28), (0, .19, .05), 29), ("sneak", 14, 40, "Cat", (.95, .30, 1.05), (0, .15, .05), 25),
+       ("jump", 6, 30, "Cat", (1.75, .45, .55), (0, .42, .10), 38), ("sit", 14, 176, "Cat", (.75, .34, 1.05), (0, .17, .02), 24),
+       ("hiss", 0, 26, "Cat", (1.15, .28, .55), (0, .20, .05), 24), ("man_walk", 8, 34, "Owner", (1.70, 1.25, 2.50), (0, .92, 0), 46),
+       ("man_run", 6, 36, "Owner", (3.0, 1.0, .9), (0, .92, 0), 44), ("man_slip", 0, 48, "Owner", (2.7, .85, 1.0), (0, .72, .05), 46),
+       ("man_hold", 2, 22, None, (.55, 1.45, 2.0), (0, 1.18, .1), 40))
+FAST = {"sit": 5}   # nobody has time to watch a cat wash itself
 
 if __name__ == "__main__":
     lines = {l.split("|", 1)[0]: l.split("|")[1:] for l in open(OUT / "motion.txt")}
@@ -32,8 +32,9 @@ if __name__ == "__main__":
             path[8:] = path[8:9]
         k = np.ones(9) / 9
         smooth = np.stack([np.convolve(np.pad(path[:, i], 4, mode="edge"), k, "valid") for i in range(3)], 1)
-        for f, p in zip(frames, smooth):
-            shots.append((f"film_{len(shots):04d}", f, eye, at, fov, *SIZE, 6, -.15, tuple(p.round(4)), *((who,) if who else ())))
+        rise = [.85 * max(float(lines[f][0].split()[1]) - .22, 0) if name == "jump" else 0 for f in frames]
+        for f, p, up in zip(frames, smooth, rise):
+            shots.append((f"film_{len(shots):04d}", f, (eye[0], eye[1] + up, eye[2]), (at[0], at[1] + up, at[2]), fov, *SIZE, 5, -.1, tuple(p.round(4)), *((who,) if who else ())))
     part = sys.argv[2] if len(sys.argv) > 2 else None
     if part:                       # "0/2" renders every other frame, so that two processes can share the work
         i, n = map(int, part.split("/"))

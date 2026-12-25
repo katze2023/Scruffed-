@@ -35,6 +35,16 @@ The plan lives in [`tools/art/plan.py`](tools/art/plan.py). The walls, the colli
 
 Three cat flaps link the back rooms, so the cat has shortcuts the owner cannot use.
 
+## The cat
+
+![The cat: at ease, sitting, stretching and not amused](docs/cat.jpg)
+
+Four kilos, black and white, one freckle on the nose. The body follows real measurements (24 cm at the shoulder), with shoulder blades that slide under the skin, hocks that bend the right way and pupils that open when things get interesting. The fur grows in sixteen layers plus 15,000 guard hairs, and all of it stands up when somebody drops a pan.
+
+![Movement: walk, trot, gallop, sneaking, hissing, and the owner discovering that socks are slippery](docs/movement.gif)
+
+The paws stay where they are planted, and the order in which they land comes from real cats. Every move comes from the game's own code, but the picture was drawn in Blender. It is not a recording of the game.
+
 ## The owner
 
 ![The owner: calm, surprised and at the end of his patience](docs/owner.jpg)
@@ -138,7 +148,7 @@ The owner's body and facial expressions start from the [MakeHuman](https://githu
 
 ### Testing without Unity
 
-`tools/test/run.sh` compiles the game against a small stand-in for Unity, builds the house and plays ten minutes against the real owner AI. `tools/test/check_plan.py` checks the floor plan itself, and `tools/test/check_layout.py` looks for props that overlap or float. It checks the logic, not the look, and does not replace a run in the editor. `tools/test/preview.py` renders the result in Blender. `tools/test/Clips.cs` acts out short scenes with the real controllers, and `tools/test/flipbook.py` draws them as contact sheets to check every step of a movement.
+`tools/test/run.sh` compiles the game against a small stand-in for Unity, builds the house and plays ten minutes against the real owner AI. `tools/test/check_plan.py` checks the floor plan itself, and `tools/test/check_layout.py` looks for props that overlap or float. It checks the logic, not the look, and does not replace a run in the editor. `tools/test/preview.py` renders the result in Blender. `tools/test/Clips.cs` acts out short scenes with the real controllers, and `tools/test/flipbook.py` draws them as contact sheets to check every step of a movement. `tools/test/film.py` turns them into the animation above.
 
 ## Roadmap
 
@@ -148,6 +158,7 @@ The owner's body and facial expressions start from the [MakeHuman](https://githu
 - [x] The owner, anger stars, hiding and the first missions
 - [x] A New York apartment, with a cat that climbs and an owner who uses the furniture
 - [x] A floor plan based on real apartments
+- [x] A realistic cat and owner that move, look and react like the real thing
 - [ ] Two-player networking
 - [ ] Second player as the owner, with a full medicine mission
 - [ ] Dinner, bath, brushing and nail trim missions
@@ -161,6 +172,8 @@ The owner's body and facial expressions start from the [MakeHuman](https://githu
 **Nasıl oynanıyor:** Açık dünya suç oyunu gibi, ama dünya tek bir ev, suçlu da bir kedi. Ev, New York'ta yedinci katta bir apartman dairesi. Kedi perdelere ve sisal duvara tırmanabiliyor, odalar arasındaki küçük kedi geçitlerini kullanabiliyor. Sahip yemek yapıyor, televizyon izliyor, çalışıyor ve uyuyor; uyurken görmüyor ve az duyuyor. Serbestçe dolaş, ortalığı dağıt ya da parlayan işarete girip görev başlat. Sahip seni önce gözüyle, sonra başıyla, sonra bütün bedeniyle fark eder; sessizce yürürsen iki kat geç. Koşarken nefesi kesilir, çoraplarıyla parkede kayar, bazen de yeri boylar. Gördüğüne ve anladığına göre kızar: gözünün önünde vazo kırarsan kovalar, görmediyse yalnızca sesi araştırır. Perde arkasında ya da dolaptaki gömleklerin altında kıpırdamadan durursan saklanırsın. Parkede koşan kedi kayar ve sesi bütün evde duyulur; halılar hem tutunma sağlar hem sesi keser. Yakalanırsan Boşluk tuşuna hızla basarak kurtulmaya çalış.
 
 **Ev:** 7C numaralı daire, savaş öncesinden kalma üç yatak odalı bir New York dairesinin ("classic seven") modern tadilat görmüş hali; odaların toplamı 155 m². Düzeni gerçek kat planlarına dayanıyor: kapı bir antreye açılıyor, salon ve yatak odaları sokağa bakıyor, banyolar aynı su tesisatını paylaşıyor, sakin odalar iç avluya bakıyor. Tadilatta mutfak salona açılmış, çalışma odası çelik ve cam bir bölmenin arkasına alınmış, bir dolap da kediye verilmiş. Plan `tools/art/plan.py` dosyasında; duvarlar, çarpışma kutuları, oyundaki harita ve yukarıdaki çizim aynı dosyadan üretiliyor.
+
+**Kedi:** Dört kilo, siyah beyaz, burnunda bir çil var. Ölçüleri gerçek kedilerden alındı. Patileri bastığı yerde kalıyor; yürüyüşü, tırısı ve dörtnalası gerçek kedi adımlarını izliyor. Boş kalınca oturuyor, yalanıyor, geriniyor; korkunca bütün tüyleri kabarıyor.
 
 **Sahip:** Otuz altı yaşında, evden çalışıyor, kimsenin patronu değil. Tişörtü ve eşofmanı kumaş simülasyonuyla üzerine giydirildi, kaşlarındaki her kıl mimiklerini izliyor; kollarındaki tırmıklar, kıyafetindeki tüyler ve sol çorabındaki delik kediden hatıra.
 
